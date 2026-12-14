@@ -7,7 +7,7 @@ import re
 import httpx
 from playwright.async_api import async_playwright
 
-from map_capture import driving_duration
+from map_capture import BROWSER_CHANNEL, driving_duration
 
 UNAVAILABLE = "没有可验证的新站点路线 / No route could be verified for this stop"
 
@@ -69,7 +69,7 @@ async def estimator(navigation, road_costs, key):
         return
 
     async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(channel="chrome",headless=True,timeout=15000)
+        browser = await playwright.chromium.launch(channel=BROWSER_CHANNEL,headless=True,timeout=15000)
         try:
             context = await browser.new_context(locale="en-SG")
             slots = asyncio.Semaphore(4)
