@@ -108,16 +108,10 @@ class Site(unittest.TestCase):
             self.assertEqual((result["total"],result["rows"][0]["line"]),(1,29))
         self.assertEqual(self.client.get("/api/work-home/contacts",params={"q":"MISSING"},headers=HEADERS).json()["rows"],[])
 
-    def test_pages_pairing_requires_local_approval_and_token(self):
-        pages = "https://funjohn7.github.io"
-        headers = {**HEADERS,"Origin":pages}
+    def test_public_pages_cannot_call_local_api(self):
+        headers = {**HEADERS,"Origin":"https://funjohn7.github.io"}
         self.assertEqual(self.client.get("/api/work-home/status",headers=headers).status_code,403)
-        self.assertEqual(self.client.post("/api/work-home/pages-token",headers=headers).status_code,403)
-        local_headers = {**HEADERS,"Origin":"http://127.0.0.1:8767"}
-        token = self.client.post("/api/work-home/pages-token",headers=local_headers).json()["token"]
-        response = self.client.get("/api/work-home/status",headers={**headers,"X-Work-Home-Pair":token})
-        self.assertEqual(response.status_code,200)
-        self.assertEqual(response.headers["Access-Control-Allow-Origin"],pages)
+        self.assertEqual(self.client.get("/api/work-home/status",headers=HEADERS).status_code,200)
 
     def test_browser_cleanup_timeout_keeps_loaded_trips(self):
         import asyncio
@@ -228,6 +222,21 @@ class Site(unittest.TestCase):
         self.assertEqual(confirm.status_code,200)
         self.assertIn("for reference",confirm.json()["message"])
         self.assertTrue(confirm.json()["confirmation"])
+
+    def test_browser_handoff_returns_confirmed_draft_without_launching_host_app(self):
+        from urllib.parse import parse_qs, urlsplit
+        payload = {"driver":"driver:d1","plan":"plan"}
+        draft = self.client.post("/api/work-home/confirm",headers=HEADERS,
+                                 json={**payload,"phone":"+6591234567"}).json()
+        with patch.dict("os.environ", {"WORK_HOME_WHATSAPP_HANDOFF":"browser"}), \
+             patch("work_home.prepare_whatsapp_draft") as dispatch:
+            response = self.client.post("/api/work-home/send",headers=HEADERS,
+                                        json={**payload,"confirmation":draft["confirmation"]})
+            self.assertEqual(response.status_code,200)
+            uri = urlsplit(response.json()["whatsapp_url"])
+            self.assertEqual((uri.scheme,uri.netloc),("whatsapp","send"))
+            self.assertEqual(parse_qs(uri.query),{"phone":["6591234567"],"text":[draft["message"]]})
+            dispatch.assert_not_called()
 
     def test_map_png_uses_planned_directions_link(self):
         png = b"\x89PNG\r\n\x1a\nfixture"
