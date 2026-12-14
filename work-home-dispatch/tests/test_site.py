@@ -108,12 +108,24 @@ class Site(unittest.TestCase):
             self.assertEqual((result["total"],result["rows"][0]["line"]),(1,29))
         self.assertEqual(self.client.get("/api/work-home/contacts",params={"q":"MISSING"},headers=HEADERS).json()["rows"],[])
 
+    def test_pages_pairing_requires_local_approval_and_token(self):
+        pages = "https://funjohn7.github.io"
+        headers = {**HEADERS,"Origin":pages}
+        self.assertEqual(self.client.get("/api/work-home/status",headers=headers).status_code,403)
+        self.assertEqual(self.client.post("/api/work-home/pages-token",headers=headers).status_code,403)
+        local_headers = {**HEADERS,"Origin":"http://127.0.0.1:8767"}
+        token = self.client.post("/api/work-home/pages-token",headers=local_headers).json()["token"]
+        response = self.client.get("/api/work-home/status",headers={**headers,"X-Work-Home-Pair":token})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.headers["Access-Control-Allow-Origin"],pages)
+
     def test_browser_cleanup_timeout_keeps_loaded_trips(self):
         import asyncio
         import time
         roster = [{"id":"driver:new","name":"Loaded","phone":"","trips":[]}]
         start = self.workspace.work_home["start"]
-        with patch.object(self.workspace.morpheus.source,"open"), \
+        with patch("work_home.require_morpheus_config",create=True), \
+             patch.object(self.workspace.morpheus.source,"open"), \
              patch.object(self.workspace.morpheus.source,"close",side_effect=asyncio.TimeoutError), \
              patch("work_home.read_window",return_value=(roster,0,1)) as load:
             reply = self.client.post("/api/work-home/load",headers=HEADERS,json={"start":start})
