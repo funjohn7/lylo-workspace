@@ -123,9 +123,7 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 .route .map:has(.map-placeholder){width:min(100%,560px)}
 .route-head .route-phone{font-size:.875rem}
 .route-phone strong{font-variant-numeric:tabular-nums;color:#15376d}
-.send-line .recipient{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;margin:0;font-size:.9rem}
-.recipient small{flex-basis:100%}
-.recipient input{max-width:100%}
+.send-line .recipient{width:100%;margin:0;font-size:.9rem}
 .recipient strong{font-variant-numeric:tabular-nums;color:#15376d}
 .dropoff-modal{max-height:calc(100dvh - 30px);overflow:auto}
 .dropoff-choice{border:1px solid var(--edge);padding:12px;border-radius:10px;margin-top:9px}
@@ -168,3 +166,6 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 [data-theme="dark"] .route-phone strong,[data-theme="dark"] .recipient strong{color:#a5c9ff}
 [data-theme="dark"] .error{color:#ffaea1}
 [data-theme="dark"] .dropoff-alert{background:#39291e;color:#ffd0a5;border-color:#805635}
+
+#pagesConnection[hidden]{display:none}
+#pagesConnection .notice{margin:0;align-self:center}
