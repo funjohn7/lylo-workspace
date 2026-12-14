@@ -4,7 +4,11 @@ Lylo Ops workspace for trip management, driver coordination, route planning, and
 
 ## Work to Home
 
-Plan routes for one or more drivers, preview and copy map snapshots, and prepare WhatsApp route drafts. The current version runs locally. The hosted Ops site and company sign-in are pending.
+Plan routes for one or more drivers, preview and copy map snapshots, and prepare WhatsApp route drafts. The [GitHub Pages site](https://funjohn7.github.io/lylo-workspace/) serves the complete Work to Home interface. Start the local Python backend before using real trip features.
+
+## Connect the GitHub Pages site
+
+On the same computer as the running backend, open GitHub Pages in Chrome, choose **Connect local workspace**, and authorize the connection on the local page. Allow Chrome's loopback access prompt if it appears. The authorization expires after eight hours or a service restart. Operational data and credentials stay on the local machine. The original local website also remains available.
 
 ## Run locally
 
