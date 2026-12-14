@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from autoentry import morpheus as mor
 import driver_contacts
 import dropoff
+from map_capture import BROWSER_CHANNEL
 
 SERVICE = os.getenv("MORPHEUS_SERVICE_PREFIX", "").strip()
 BOARD = mor.ORIGIN + "/v2/service_sessions?" + urlencode(mor.SCOPE)
@@ -449,9 +450,13 @@ class ContactEdit(BaseModel):
     phone: str = Field(max_length=40)
 
 
+def whatsapp_draft_url(number, message):
+    return "whatsapp://send?" + urlencode({"phone":number[1:],"text":message})
+
+
 async def prepare_whatsapp_draft(number, message):
     """Hand the draft to the Mac app without opening a browser or sending."""
-    url = "whatsapp://send?" + urlencode({"phone":number[1:],"text":message})
+    url = whatsapp_draft_url(number,message)
     try:
         process = await asyncio.create_subprocess_exec(
             "/usr/bin/open", "-b", "net.whatsapp.WhatsApp", url,
@@ -585,7 +590,7 @@ def install(app):
                 try:
                     try:
                         if not source.context or not source.context.pages:
-                            await asyncio.wait_for(source.open(BOARD, "chrome"), 50)
+                            await asyncio.wait_for(source.open(BOARD, BROWSER_CHANNEL), 50)
                         nearby = {}
                         roster, excluded, sessions = await asyncio.wait_for(read_window(source, start, nearby), 90)
                     finally:
@@ -801,6 +806,10 @@ def install(app):
         existing = db.execute("SELECT state FROM driver_route_sends WHERE id=?", (fingerprint,)).fetchone()
         if existing and existing[0] in {"sending", "sent", "unknown"}:
             raise ValueError("此路线已有发送记录，请先核对聊天记录 / Check the existing WhatsApp send record")
+
+        if os.getenv("WORK_HOME_WHATSAPP_HANDOFF") == "browser":
+            workspace.confirmations.pop(body.plan, None)
+            return {"ok":True, "whatsapp_url":whatsapp_draft_url(number,message)}
 
         async def open_draft():
             workspace.whatsapp_auth = "opening"
