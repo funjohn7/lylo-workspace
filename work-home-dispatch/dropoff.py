@@ -12,7 +12,7 @@ from map_capture import driving_duration
 UNAVAILABLE = "没有可验证的新站点路线 / No route could be verified for this stop"
 
 
-def candidates(roster, plans, nearby, now, departure=None):
+def candidates(roster, plans, nearby, now, departure=None, allow_past=False):
     for driver in roster:
         if not driver["trips"]:
             continue
@@ -42,7 +42,7 @@ def candidates(roster, plans, nearby, now, departure=None):
                 finishes[run] = max(finishes.get(run, ("","")), (entry[2],entry[3]))
         for i,batch in enumerate(batches):
             at = datetime.fromisoformat(batch["at"])
-            if at <= now or (departure and at != departure) or not batch["drops"]:
+            if (not allow_past and at <= now) or (departure and at != departure) or not batch["drops"]:
                 continue
             if any(stamp == batch["at"] and place != batch["pickup"] for stamp,place in schedule):
                 continue
