@@ -115,7 +115,6 @@ class Site(unittest.TestCase):
         start = self.workspace.work_home["start"]
         with patch.object(self.workspace.morpheus.source,"open"), \
              patch.object(self.workspace.morpheus.source,"close",side_effect=asyncio.TimeoutError), \
-             patch("work_home.require_morpheus_config"), \
              patch("work_home.read_window",return_value=(roster,0,1)) as load:
             reply = self.client.post("/api/work-home/load",headers=HEADERS,json={"start":start})
             self.assertEqual(reply.status_code,200)
@@ -205,7 +204,7 @@ class Site(unittest.TestCase):
         self.assertEqual(again["phone"], "+6591234568")
         self.assertFalse(again["saved_phone"])
 
-    def test_saves_number_from_historical_route_without_sending(self):
+    def test_historical_route_can_save_recipient_and_confirm_draft(self):
         self.workspace.work_home["start"] = "2026-01-01T01:30:00+08:00"
         self.workspace.work_home["historical"] = True
         payload = {"driver":"driver:d1","plan":"plan","phone":"91234568"}
@@ -214,7 +213,9 @@ class Site(unittest.TestCase):
         status = self.client.get("/api/work-home/status",headers=HEADERS).json()
         self.assertEqual(status["roster"][0]["phone"],"+6591234568")
         confirm = self.client.post("/api/work-home/confirm",headers=HEADERS,json=payload)
-        self.assertEqual(confirm.status_code,400)
+        self.assertEqual(confirm.status_code,200)
+        self.assertIn("for reference",confirm.json()["message"])
+        self.assertTrue(confirm.json()["confirmation"])
 
     def test_map_png_uses_planned_directions_link(self):
         png = b"\x89PNG\r\n\x1a\nfixture"
