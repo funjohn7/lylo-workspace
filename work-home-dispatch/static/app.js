@@ -1,9 +1,7 @@
 "use strict";
 const words = {
-  connectLocal:["连接本机工作台","Connect local workspace"],
-  connectPublic:["授权 GitHub 网页连接","Authorize GitHub page"],
-  pagesOffline:["完整版页面。先连接同一台电脑上运行的 Work to Home 后台。","Full interface. Connect to Work to Home running on this computer."],
-  pagesApprove:["只在你确认要从 GitHub Pages 使用本机数据时授权。连接有效期为 8 小时。","Authorize access to this computer only if you intend to use the GitHub Pages interface. The connection lasts up to eight hours."],
+  connectLocal:["打开本机完整版","Open the local workspace"],
+  pagesOffline:["GitHub 提供源码展示。请在运行后台的电脑上打开完整版。","GitHub hosts the source and interface. Open the full workspace on the computer running its backend."],
   lightTheme:["白天模式","Light mode"], darkTheme:["夜晚模式","Dark mode"],
   searchContacts:["搜索司机资料","Search driver details"], noContacts:["没有符合条件的司机资料。","No matching driver records."],
   confirm:["确认草稿","Confirm draft"], confirmed:["草稿已确认，尚未发送","Draft confirmed and ready to send"],
@@ -80,6 +78,7 @@ const words = {
   expired:["历史路线仅供参考。","Past route for reference."],
   historicalSelected:["比较所选司机在历史时段的行程。","Compare selected drivers’ trips in this past window."],
   historicalAll:["比较历史时段内所有司机的行程。","Compare all drivers’ trips in this past window."],
+  openOwnWhatsApp:["打开此设备的 WhatsApp","Open WhatsApp on this device"],
   confirmBeforeSend:["请先确认草稿。","Confirm the draft first."], routeError:["Google 路线计算失败，请检查地址或 Routes 配置。","Google route calculation failed. Check the address or Routes configuration."],
   routeSetup:["道路优化等待 Google Routes 配置。","Google Routes setup is needed for road-time optimization."],
   unknownError:["请求失败，请检查窗口和网络连接。","Request failed. Check the browser and network connection."],
@@ -129,43 +128,18 @@ const validWindow = () => state.start?.slice(0,16) === start.value;
 const routeAllowed = () => !locked() && validWindow();
 const publicSite = location.origin === "https://funjohn7.github.io";
 const localOrigin = "http://127.0.0.1:8767";
-const pagesUrl = "https://funjohn7.github.io/lylo-workspace/";
-const pairingRequested = !publicSite && new URLSearchParams(location.search).get("connect") === "pages";
-let localToken = "";
-if (publicSite) {
-  const token = new URLSearchParams(location.hash.slice(1)).get("pair");
-  if (token) {
-    sessionStorage.setItem("work-home-pair",token);
-    history.replaceState(null,"",location.pathname + location.search);
-  }
-  localToken = sessionStorage.getItem("work-home-pair") || "";
-}
-const requestHeaders = () => publicSite
-  ? {"X-Work-Home":"1","X-Work-Home-Pair":localToken} : {"X-Work-Home":"1"};
-const apiUrl = path => (publicSite ? localOrigin : "") + "/api/work-home/" + path;
+const apiUrl = path => "/api/work-home/" + path;
+const requestHeaders = () => ({"X-Work-Home":"1"});
 function pagesControls() {
-  const banner = get("pagesConnection");
-  banner.hidden = !pairingRequested && (!publicSite || Boolean(localToken && !problem));
-  get("connectPages").textContent = say(publicSite ? "connectLocal" : "connectPublic");
-  get("pagesHelp").textContent = say(publicSite ? "pagesOffline" : "pagesApprove");
+  get("pagesConnection").hidden = !publicSite;
+  get("connectPages").textContent = say("connectLocal");
+  get("pagesHelp").textContent = say("pagesOffline");
 }
-get("connectPages").onclick = async ()=>{
-  if (publicSite) {
-    location.assign(localOrigin + "/?connect=pages");
-    return;
-  }
-  try {
-    const {token} = await api("pages-token",{});
-    location.assign(pagesUrl + "#pair=" + encodeURIComponent(token));
-  } catch (error) {
-    problem = error.message;
-    draw();
-  }
-};
+get("connectPages").onclick = ()=>location.assign(localOrigin + "/");
 
 let activeMap = null;
 async function api(path, data) {
-  if (publicSite && !localToken) throw new Error(say("pagesOffline"));
+  if (publicSite) throw new Error(say("pagesOffline"));
   const options = {headers:requestHeaders(),cache:"no-store"};
   if (data !== undefined) {
     options.method = "POST";
@@ -177,10 +151,6 @@ async function api(path, data) {
   }
   const response = await fetch(apiUrl(path),options);
   const result = await response.json();
-  if (publicSite && response.status === 403) {
-    localToken = "";
-    sessionStorage.removeItem("work-home-pair");
-  }
   if (!response.ok) throw new Error(result.error || say("unknownError"));
   return result;
 }
@@ -584,14 +554,23 @@ function renderRoute() {
     if (!draft.confirmation) { feedbackLine.textContent = say("confirmBeforeSend"); return; }
     const token = draft.confirmation;
     draft.confirmation = "";
-    await run("send",{driver:row.id,plan:route.id,confirmation:token});
+    const result = await run("send",{driver:row.id,plan:route.id,confirmation:token});
+    if (result?.whatsapp_url) {
+      drafts.set(route.id,{...draft,confirmation:"",whatsappUrl:result.whatsapp_url});
+      renderRoute();
+    }
   },blocked || state.whatsapp_authorizing,"primary");
+  if (draft.whatsappUrl?.startsWith("whatsapp://send?") && !blocked) {
+    const open = element("a",say("openOwnWhatsApp"),sender,"link-button");
+    open.href = draft.whatsappUrl;
+  }
   const feedbackLine = element("small",draft.confirmation ? say(draft.saved_phone ? "recipientSaved" : "confirmed")
     : draft.phoneSaved ? say("phoneSaved") : "",sender);
   feedbackLine.setAttribute("role","status");
   function edited() {
     drafts.set(route.id,{message:message.value,phone:phone.value});
     draft.confirmation = "";
+    draft.whatsappUrl = "";
     feedbackLine.textContent = "";
   }
   message.oninput = edited;
@@ -881,6 +860,6 @@ function watchReveal(elements) {
 }
 watchReveal(document.querySelectorAll(".reveal"));
 updateLanguage();
-if (!publicSite || localToken) refresh().then(()=>{
+if (!publicSite) refresh().then(()=>{
   if (!state.version && !state.busy && !problem) run("load",{start:start.value+":00+08:00"});
 });
