@@ -92,11 +92,16 @@ class DropoffTest(unittest.IsolatedAsyncioTestCase):
 
 class DropoffFlow(unittest.TestCase):
     def test_compare_then_apply_creates_route_and_keeps_existing_stops(self):
+        for historical in (False,True):
+            with self.subTest(historical=historical):
+                self.compare_then_apply(historical)
+
+    def compare_then_apply(self, historical):
         with TemporaryDirectory() as root:
             app = create_app(Path(root),Path(root))
             with TestClient(app,base_url="http://127.0.0.1:8767") as client:
                 workspace = app.state.workspace
-                now = mor.now()
+                now = mor.now() - (timedelta(days=1) if historical else timedelta())
                 at = (now+timedelta(minutes=30)).isoformat()
                 workspace.work_home = dict(version="fixture",start=now.isoformat(),plans={},errors={},
                     roster=[dict(id="d",name="Driver",phone="",trips=[
@@ -119,6 +124,7 @@ class DropoffFlow(unittest.TestCase):
                         time.sleep(.01)
                     self.assertEqual(state["plans"],{})
                     rec = state["dropoff"]
+                    self.assertEqual(rec["historical"],historical)
                     applied = client.post("/api/work-home/dropoff/apply",headers=headers,
                                           json={"version":"fixture","comparison":rec["id"],"driver":"d"})
                     self.assertEqual(applied.status_code,200,applied.text)
