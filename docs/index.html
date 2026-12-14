@@ -1,81 +1,125 @@
 <!doctype html>
 <html lang="zh-SG">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lylo Work to Home</title>
-<style>
-:root{color-scheme:light;--bg:#edf4ff;--panel:#fff;--ink:#132848;--muted:#4e6280;--edge:#cfdcf1;--brand:#0062ff;--wash:#eef5ff;--map:#e7f3f2}
-:root[data-theme=dark]{color-scheme:dark;--bg:#24354e;--panel:#304663;--ink:#f1f6ff;--muted:#c2d4ef;--edge:#557092;--brand:#8cbaff;--wash:#364e71;--map:#365760}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px clamp(16px,4vw,52px);background:var(--panel);border-bottom:1px solid var(--edge)}.brand{font-weight:750;font-size:18px}.brand strong{color:var(--brand);font-size:25px;margin-right:10px}.actions{display:flex;gap:8px;flex-wrap:wrap}button,a.action{cursor:pointer;font:inherit;font-weight:650;border:1px solid var(--edge);border-radius:9px;padding:8px 12px;background:var(--panel);color:var(--ink);text-decoration:none}button:hover,a.action:hover{background:var(--wash);border-color:var(--brand)}button:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.primary{background:#075de2;color:white;border-color:#075de2}.primary:hover{background:#064dbb}main{max-width:1160px;margin:auto;padding:26px clamp(14px,4vw,48px)}.hero{background:linear-gradient(112deg,#102950,#0e58c9);color:white;border-radius:16px;padding:22px 25px;margin-bottom:17px}.hero h1{margin:0;font-size:clamp(25px,5vw,38px);line-height:1.12}.hero p{margin:6px 0 0;color:#e1edff}.layout{display:grid;grid-template-columns:minmax(205px,280px) minmax(0,1fr);gap:16px}.card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:16px;box-shadow:0 8px 20px -18px #183659}.card h2{margin:0 0 10px;font-size:18px}.driver{display:block;width:100%;text-align:left;margin:7px 0}.driver[aria-pressed=true]{border-color:var(--brand);background:var(--wash)}.driver small,.muted{color:var(--muted)}.route-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.route-head h2{margin:0}.map{background:var(--map);border-radius:10px;margin:12px 0 0;overflow:hidden}.map svg{display:block;width:100%;height:auto;max-height:292px;color:var(--ink)}.stops{padding-left:25px;margin:12px 0}.stops li{padding:4px 0}.stops li::marker{color:var(--brand);font-weight:bold}.note{margin:13px 0 0;color:var(--muted)}@media(max-width:650px){.layout{grid-template-columns:1fr}.brand{font-size:15px}.brand strong{font-size:20px}header button{padding:5px 8px}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lylo Work to Home</title>
+  <link rel="icon" href="https://raw.githubusercontent.com/funjohn7/lylo-workspace/366cbd5f30675a4907592ecf6c44866745a2642d/work-home-dispatch/static/lylo-logo.png" type="image/png">
+  <link rel="stylesheet" href="./static/style.css">
+  <script defer src="./static/app.js"></script>
+  <script type="module" src="./static/atmosphere.js"></script>
 </head>
 <body>
-<header><div class="brand"><strong>Lylo</strong>Work to Home</div><div class="actions"><button id="theme" type="button">夜晚模式</button><button id="language" type="button">English</button></div></header>
-<main>
-<section class="hero"><h1 data-key="title"></h1><p data-key="intro"></p></section>
-<div class="layout">
-<section class="card"><h2 data-key="drivers"></h2><div id="drivers"></div></section>
-<section class="card"><div class="route-head"><h2 id="routeTitle"></h2><div class="actions"><a class="action" id="maps" target="_blank" rel="noopener" data-key="open"></a><button id="copy" type="button" data-key="copy"></button></div></div><p id="time" class="muted"></p>
-<figure class="map"><svg viewBox="0 0 600 250" role="img" id="diagram">
-<path d="M-20 66C110 90 190 21 283 45S470 76 640 31M-20 180C100 124 200 230 334 166S492 199 630 142M157 -20C128 51 175 86 126 139S105 218 148 280M428 -20C452 65 394 107 443 156S458 229 429 280" fill="none" stroke="#88a4ab" stroke-width="2" opacity=".62"/>
-<path id="routeLine" fill="none" stroke="#2679f2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<g id="mapStops"></g></svg></figure>
-<ol id="stops" class="stops"></ol>
-<p id="feedback" class="muted" role="status"></p></section>
-</div>
-<p class="note" data-key="footnote"></p>
-</main>
-<script>
-const words={
- title:["司机路线规划","Driver route planner"],intro:["公开演示 · 请选择一名示例司机查看路线","Public demo · Select a sample driver to view the route"],
- drivers:["示例司机","Sample drivers"],open:["打开 Google Maps","Open Google Maps"],copy:["复制路线链接","Copy route link"],
- copied:["路线链接已复制","Route link copied"],copyFailed:["无法使用剪贴板，请打开 Google Maps 复制链接。","Clipboard unavailable. Open Google Maps to copy the link."],
- footnote:["此页使用虚构司机和公共地标，图形为停靠顺序示意。实时 Morpheus、司机资料及 WhatsApp 在内部工作台处理。","This demo uses fictional drivers and public landmarks. The diagram shows stop order. Live Morpheus data, driver records and WhatsApp are handled in the internal workspace."],
- diagram:["停靠顺序示意图","Stop order diagram"],day:["白天模式","Light mode"],night:["夜晚模式","Dark mode"]
-};
-const demo=[
- {time:"01:30",stops:["Singapore Botanic Gardens","Bishan MRT Station","Punggol MRT Station"],points:[[84,173],[278,106],[495,57]]},
- {time:"01:45",stops:["Singapore Botanic Gardens","Jurong East MRT Station","Bukit Batok MRT Station"],points:[[474,175],[265,146],[114,65]]},
- {time:"02:00",stops:["Singapore Botanic Gardens","Serangoon MRT Station","Tampines MRT Station"],points:[[94,183],[296,92],[509,125]]}
-];
-const get=id=>document.getElementById(id);
-const media=matchMedia("(prefers-color-scheme: dark)");
-let lang=localStorage.getItem("wth-demo-lang")==="en"?1:0, active=0;
-const say=key=>words[key][lang];
-function theme(){
- const dark=(localStorage.getItem("wth-demo-theme") || (media.matches?"dark":"light"))==="dark";
- document.documentElement.dataset.theme=dark?"dark":"light";
- get("theme").textContent=say(dark?"day":"night");
-}
-function render(){
- document.documentElement.lang=lang?"en-SG":"zh-SG";
- get("language").textContent=lang?"中文":"English";
- for(const el of document.querySelectorAll("[data-key]"))el.textContent=say(el.dataset.key);
- theme();
- const name=i=>(lang?"Driver ":"司机 ")+String.fromCharCode(65+i);
- get("drivers").replaceChildren(...demo.map((row,i)=>{
-  const button=document.createElement("button");button.className="driver";button.type="button";
-  button.textContent=name(i)+" · "+row.time+" SGT";button.setAttribute("aria-pressed",String(i===active));
-  button.onclick=()=>{active=i;render();get("drivers").children[i].focus();};return button;
- }));
- const row=demo[active];get("routeTitle").textContent=name(active);
- get("time").textContent=row.time+" SGT";get("feedback").textContent="";
- const query=new URLSearchParams({api:1,origin:row.stops[0],destination:row.stops.at(-1),waypoints:row.stops.slice(1,-1).join("|"),travelmode:"driving"});
- get("maps").href="https://www.google.com/maps/dir/?"+query;
- get("stops").replaceChildren(...row.stops.map(stop=>{const li=document.createElement("li");li.textContent=stop;return li;}));
- get("diagram").setAttribute("aria-label",say("diagram"));
- get("routeLine").setAttribute("d","M"+row.points.map(point=>point.join(",")).join(" L"));
- const svg=tag=>document.createElementNS("http://www.w3.org/2000/svg",tag);
- get("mapStops").replaceChildren(...row.points.map(([x,y],i)=>{
-  const group=svg("g"),circle=svg("circle"),label=svg("text");
-  circle.setAttribute("cx",x);circle.setAttribute("cy",y);circle.setAttribute("r",15);circle.setAttribute("fill","#125cce");circle.setAttribute("stroke","white");circle.setAttribute("stroke-width","2");
-  label.setAttribute("x",x);label.setAttribute("y",y+5);label.setAttribute("text-anchor","middle");label.setAttribute("fill","white");label.textContent=i+1;
-  group.append(circle,label);return group;
- }));
-}
-get("language").onclick=()=>{lang=1-lang;localStorage.setItem("wth-demo-lang",lang?"en":"zh");render();};
-get("theme").onclick=()=>{localStorage.setItem("wth-demo-theme",document.documentElement.dataset.theme==="dark"?"light":"dark");theme();};
-get("copy").onclick=async()=>{try{await navigator.clipboard.writeText(get("maps").href);get("feedback").textContent=say("copied");}catch{get("feedback").textContent=say("copyFailed");}};
-media.addEventListener("change",theme);
-render();
-</script></body></html>
+  <header class="top">
+    <a href="./" class="brand"><img class="brand-logo" src="https://raw.githubusercontent.com/funjohn7/lylo-workspace/366cbd5f30675a4907592ecf6c44866745a2642d/work-home-dispatch/static/lylo-logo.png" alt="" width="48" height="48"><b>Work to Home</b></a>
+    <div class="top-actions">
+      <button id="uploadContacts" data-key="upload">上传司机 Excel</button>
+      <button id="importLink" data-key="importLink">从 Excel 链接导入</button>
+      <button id="openContacts" data-key="contactDetails">司机资料表</button>
+      <button id="mapSetup" data-key="mapSetup">地图设置</button>
+      <input id="contactFile" type="file" accept=".xlsx" hidden>
+      <button type="button" class="language" id="theme">夜晚模式</button>
+      <button class="language" id="language">English</button>
+    </div>
+  </header>
+  <main>
+    <section id="pagesConnection" class="controls" hidden>
+      <button id="connectPages" type="button"></button>
+      <p id="pagesHelp" class="notice"></p>
+    </section>
+    <section class="hero" aria-labelledby="pageTitle">
+      <div id="atmosphere" aria-hidden="true"></div>
+      <div class="heading"><div><p>Shangri-La Singapore</p><h1 id="pageTitle" data-key="title">司机路线规划</h1></div><span id="connection" class="pill" aria-live="polite"></span></div>
+    </section>
+    <form id="filters" class="controls">
+      <label><span data-key="window">一小时窗口 · 新加坡时间</span><input id="start" required type="datetime-local"></label>
+      <button type="submit" id="load" data-key="load">读取行程</button>
+      <button type="button" id="addDropoff" data-key="addDropoff" disabled>新增下车点</button>
+      <button type="button" id="planSelected" data-key="planSelected" disabled>规划所选司机</button>
+      <button type="button" id="planAll" class="primary" data-key="planAll" disabled>一键规划全部</button>
+    </form>
+    <p class="notice" id="status" role="status"></p>
+    <div id="contactSummary" class="notice"></div>
+    <p class="notice error" id="error" role="alert" hidden></p>
+    <div class="workspace">
+      <section class="roster reveal" aria-labelledby="rosterTitle">
+        <div class="roster-head">
+          <div class="section-head"><h2 id="rosterTitle" data-key="drivers">司机名单</h2><span id="driverCount" class="count"></span></div>
+          <input type="search" id="search" data-placeholder="search" aria-label="Search drivers or plates" placeholder="搜索司机或车牌">
+          <div class="roster-filters">
+            <label><input type="checkbox" id="eligible"><span data-key="activeOnly">有行程</span></label>
+            <label><input type="checkbox" id="selectAll"><span data-key="selectAll">全选司机</span></label>
+          </div>
+        </div>
+        <div id="drivers" class="driver-list"></div>
+      </section>
+      <section class="route reveal" aria-labelledby="routeTitle">
+        <div class="route-head">
+          <div><h2 id="routeTitle"></h2><p id="subtitle"></p><p id="routePhone" class="route-phone" hidden></p></div>
+          <div class="route-actions" id="routeActions"></div>
+        </div>
+        <div id="routeBody"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="scheduleDialog" class="modal dropoff-modal" aria-labelledby="scheduleTitle">
+    <h2 id="scheduleTitle" data-key="scheduleConflict">后续行程冲突</h2>
+    <div id="scheduleResults"></div>
+    <button type="button" id="closeSchedule" data-key="close">关闭</button>
+  </dialog>
+  <dialog id="dropoffDialog" class="modal dropoff-modal" aria-labelledby="dropoffTitle">
+    <form id="dropoffForm">
+      <h2 id="dropoffTitle" data-key="addDropoff">新增下车点</h2>
+      <label><span data-key="postal">新加坡邮编</span><input id="dropoffPostal" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+      <label><span data-key="departure">接车日期与时间（可选，SGT）</span><input id="dropoffDeparture" type="datetime-local"></label>
+      <label><span data-key="delayBuffer">预计延误（分钟）</span><input id="dropoffDelay" type="number" value="10" min="0" max="180" step="1" required></label>
+      <p id="dropoffScope" class="notice"></p>
+      <div class="segment-tabs"><button type="submit" id="compareDropoff" class="primary" data-key="compareDropoff">比较司机</button><button type="button" id="closeDropoff" data-key="close">关闭</button></div>
+    </form>
+    <div id="dropoffResults" aria-live="polite"></div>
+  </dialog>
+  <dialog id="contactDialog" class="modal" aria-labelledby="contactTitle">
+    <h2 id="contactTitle" data-key="contactDetails">司机 Excel 资料</h2>
+    <button id="addContact" data-key="addContact">新增司机资料</button>
+    <label class="contact-search"><span data-key="searchContacts">搜索司机资料</span><input id="contactSearch" type="search"></label>
+    <div id="contactRows"></div>
+    <div class="segment-tabs"><button id="previousContacts" data-key="previous">上一页</button><span id="contactPage"></span><button id="nextContacts" data-key="next">下一页</button></div>
+    <form method="dialog"><button data-key="close">关闭</button></form>
+  </dialog>
+  <dialog id="linkDialog" class="modal">
+    <form id="linkForm">
+      <label><span data-key="importLink">从 Excel 链接导入</span><input id="workbookUrl" type="url" required placeholder="https://"></label>
+      <div class="segment-tabs"><button type="submit" class="primary" data-key="importNow">导入</button><button type="button" id="closeLink" data-key="close">关闭</button></div>
+    </form>
+  </dialog>
+  <dialog id="editDialog" class="modal">
+    <form id="editForm">
+      <h2 data-key="contactDetails">司机资料表</h2>
+      <label>Driver ID<input id="editId"></label>
+      <label><span data-key="driverName">司机姓名</span><input id="editName"></label>
+      <label>Number<input id="editPhone" type="tel" required></label>
+      <div class="segment-tabs"><button type="submit" class="primary" data-key="save">保存</button><button type="button" id="closeEdit" data-key="close">关闭</button></div>
+    </form>
+  </dialog>
+  <dialog id="mapSetupDialog" class="modal">
+    <form id="mapSetupForm">
+      <h2 data-key="mapSetup">地图设置</h2>
+      <p><a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener" data-key="googleConsole">打开 Google Cloud 凭据页</a></p>
+      <label>Routes API<input id="routesKey" type="password" autocomplete="off"></label>
+      <div class="segment-tabs"><button type="submit" class="primary" data-key="save">保存</button><button type="button" id="closeMapSetup" data-key="close">关闭</button></div>
+    </form>
+  </dialog>
+  <dialog id="routePreview" class="modal route-preview" aria-labelledby="routePreviewTitle">
+    <div class="route-preview-head">
+      <h2 id="routePreviewTitle" data-key="routePreview">路线截图</h2>
+      <form method="dialog"><button data-key="close" autofocus>关闭</button></form>
+    </div>
+    <img id="routePreviewImage" alt="">
+  </dialog>
+  <dialog id="copyDialog" class="modal" aria-labelledby="copyTitle">
+    <h2 id="copyTitle" data-key="copy">复制 Google Maps 链接</h2>
+    <label><span data-key="copyError">剪贴板不可用，请手动复制以下链接。</span><textarea id="copyText" readonly></textarea></label>
+    <form method="dialog"><button data-key="close">关闭</button></form>
+  </dialog>
+</body>
+</html>
