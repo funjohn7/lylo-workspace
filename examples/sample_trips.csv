@@ -1,0 +1,4 @@
+trip_id,driver_id,pickup_sgt,pickup,dropoff,status
+DEMO-01,DRIVER-A,2026-12-01T01:15:00+08:00,Demo Pickup,Demo Stop 1,completed
+DEMO-02,DRIVER-A,2026-12-01T01:15:00+08:00,Demo Pickup,Demo Stop 2,completed
+DEMO-03,DRIVER-B,2026-12-01T01:20:00+08:00,Demo Pickup,Demo Stop 3,scheduled

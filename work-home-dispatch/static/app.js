@@ -1,0 +1,858 @@
+"use strict";
+const words = {
+  lightTheme:["白天模式","Light mode"], darkTheme:["夜晚模式","Dark mode"],
+  searchContacts:["搜索司机资料","Search driver details"], noContacts:["没有符合条件的司机资料。","No matching driver records."],
+  confirm:["确认草稿","Confirm draft"], confirmed:["草稿已确认，尚未发送","Draft confirmed and ready to send"],
+  draftText:["WhatsApp 草稿","WhatsApp draft"], importLink:["从 Excel 链接导入","Import from Excel link"],
+  importNow:["导入","Import"], addContact:["新增司机资料","Add driver"], driverName:["司机姓名","Driver name"],
+  edit:["编辑","Edit"], save:["保存","Save"], mapSetup:["地图设置","Map setup"],
+  googleConsole:["打开 Google Cloud 凭据页","Open Google Cloud credentials"],
+  upload:["上传司机 Excel","Upload driver Excel"], importing:["正在导入司机资料…","Importing driver details…"],
+  imported:["已存储","Stored"], matchedNumbers:["已匹配司机","Matched drivers"], conflicts:["号码冲突或无效","Conflicting or invalid numbers"],
+  fromExcel:["号码来自 Ops Excel","Number from Ops Excel"], contactDetails:["司机 Excel 资料","Driver Excel details"],
+  previous:["上一页","Previous"], next:["下一页","Next"],
+  routePreview:["路线截图","Route snapshot"], enlargeSnapshot:["放大路线截图","Enlarge route snapshot"],
+  copyImage:["复制地图截图","Copy map snapshot"], copyCard:["复制停靠图","Copy stop card"],
+  imageCopied:["图片已复制，可直接粘贴到 WhatsApp。","Image copied. Paste it into WhatsApp."],
+  imageSaved:["浏览器剪贴板不可用，已下载 PNG。","Clipboard unavailable. Downloaded the PNG."],
+  imageError:["图片生成失败，请重试截图。","Could not create the image. Retry the capture."],
+  history:["历史行程","Past trips"], historicalRoute:["历史路线按 Morpheus 的接送地点和排班时间重建","Historical route reconstructed from Morpheus stops and scheduled times"], tripCompleted:["已完成","Completed"], tripRecorded:["已记录","Recorded"],
+  title:["司机路线规划","Driver route planner"], window:["一小时窗口 · 新加坡时间","One-hour window · Singapore time"],
+  delayBuffer:["预计延误（分钟）","Expected delay (minutes)"],
+  scheduleConflict:["后续行程冲突","Pickup schedule conflict"],
+  scheduledPickup:["原定接车","Scheduled pickup"], estimatedAvailable:["预计可接车","Estimated ready for pickup"],
+  previousRun:["上一班结束过晚","Previous run ends too late"],
+  laterRun:["插入后赶不上下一班","Insertion would miss the next pickup"],
+  scheduledRunRisk:["预计赶不上下一班","Estimated to miss the next pickup"],
+  scheduleNotice:["以下班次仍有接车冲突，请调整安排。","The following runs still have pickup conflicts. Review these assignments."],
+  scheduleOnly:["仅按排班结束时间预估。换地点接车还可能需要额外车程。","Estimate based on scheduled finish times. Travel to the next pickup may take additional time."],
+  noSafeDropoff:["当前条件下没有能衔接接车的方案。尚未更新路线。","No option fits the pickup schedule under these conditions. The route has not been updated."],
+  rerouteAll:["重新比较所有司机","Replan with all drivers"],
+  safeAlternatives:["以下是已重新比较、能衔接接车的方案。","Replanning found the following options that fit the pickup schedule."],
+  addDropoff:["新增下车点","Add drop-off"], postal:["新加坡邮编","Singapore postal code"],
+  departure:["接车日期与时间（可选，SGT）","Pickup date and time (optional, SGT)"],
+  compareDropoff:["比较司机","Compare drivers"], comparingDropoff:["正在比较道路时间和接车安排…","Comparing drive times and pickup schedules…"],
+  selectedScope:["只比较已勾选且尚未出发的行程。","Compare selected drivers’ upcoming runs."],
+  allScope:["比较此时段所有尚未出发的行程。","Compare all upcoming runs in this window."],
+  recommended:["推荐司机","Recommended driver"], addedTime:["预计增加行驶时间","Estimated extra driving time"],
+  nextPickup:["下一批接车","Next pickup"], applyDropoff:["应用到路线","Apply to route"],
+  unverifiedDropoff:["部分插入方案未能取得道路估算。","Some insertion options could not be estimated."],
+  estimatesFromRoutes:["道路时间来自 Google Routes。","Drive times from Google Routes."],
+  estimatesFromMaps:["道路时间为 Google Maps 当前显示的估算。","Estimates use the drive times currently shown by Google Maps."],
+  localDropoff:["仅更新工作台路线。","Updates the workbench route."],
+  insertion:["已加入额外下车点","Extra drop-off added"],
+  load:["读取行程","Load trips"], planSelected:["规划所选司机","Plan selected"], planAll:["一键规划全部","Plan all drivers"],
+  drivers:["司机名单","Drivers"], search:["搜索司机或车牌","Search drivers or plates"], activeOnly:["有行程","With trips"],
+  selectAll:["全选司机","Select all drivers"], selectDriver:["选择司机","Select driver"], connected:["Morpheus 已连接","Morpheus connected"],
+  disconnected:["Morpheus 待读取","Morpheus not loaded"], reading:["正在读取行程和司机名单…","Reading trips and drivers…"],
+  planning:["正在规划司机路线…","Planning driver routes…"], sending:["正在通过 WhatsApp 发送…","Sending via WhatsApp…"],
+  working:["正在打开授权窗口…","Opening the sign-in window…"], none:["这个时段没有匹配的司机。","No matching drivers in this window."],
+  noData:["选择一小时窗口以读取行程。","Select a one-hour window to load trips."],
+  noDriver:["选择司机查看路线","Select a driver to view the route"], noPlan:["该司机的路线待规划","This driver’s route is ready to plan"],
+  noTrips:["该司机在这个时段没有行程。","This driver has no trips in this window."], plan:["规划该司机","Plan this driver"],
+  trips:["趟行程","trips"], matched:["位司机有行程","drivers with trips"], excluded:["趟缺司机或地址","trips missing driver or address"],
+  changed:["时间已修改，请重新读取行程。","The window changed. Reload trips."],
+  road:["Google 道路时间优化","Optimized using Google road travel times"], heuristic:["Google 道路时间近似优化","Estimated optimization using Google road travel times"],
+  schedule:["按 Morpheus 计划时间排站","Stops ordered by Morpheus schedule"], segment:["第","Segment"],
+  capturesReady:["截图已完成","Route images ready"], capturesFailed:["截图失败","Failed captures"],
+  map:["Google Maps 路线","Google Maps route"], mapLoading:["正在后台截取 Google Maps 路线…","Capturing this route from Google Maps…"], captureError:["路线截图暂不可用","Route screenshot unavailable"], retry:["重新截图","Retry capture"],
+  mapHelp:["可点击「打开 Google Maps」，查看这个分段的实际道路。","Open Google Maps to view the actual driving route for this segment."],
+  openMap:["打开 Google Maps","Open Google Maps"], copy:["复制 Google Maps 链接","Copy Google Maps links"],
+  copied:["已复制该司机全部分段链接","Copied all route links for this driver"], copyError:["剪贴板不可用，请手动复制以下链接。","Clipboard unavailable. Copy the links manually."], close:["关闭","Close"],
+  pickup:["接车","Pickup"], drop:["下车顺序","Drop-off sequence"], phone:["司机 WhatsApp 号码","Driver’s WhatsApp number"],
+  recipient:["WhatsApp 收件号码","WhatsApp recipient"],
+  modifyRecipient:["修改","Modify"], cancelRecipientEdit:["取消","Cancel"],
+  saveRecipientHelp:["保存后会更新司机资料库。","Saving updates the driver directory."],
+  savePhone:["保存号码","Save number"], phoneSaved:["司机号码已保存。","Driver number saved."],
+  historicalPhoneHelp:["历史行程仍可保存号码。","You can still save the driver’s number for a past trip."],
+  recipientSaved:["新号码已保存，草稿已确认。","New number saved. Draft confirmed."],
+  enterRecipient:["请输入已核对的收件号码。","Enter the verified recipient number."],
+  candidates:["Excel 候选号码，待核对","Excel candidates, verification needed"],
+  driverPhone:["司机电话","Driver phone"], noDriverPhone:["暂无号码","No number on file"],
+  missingPhone:["司机资料表缺少已匹配的号码，请先维护司机资料。","Add a matched number in Driver Excel details before sending."], identity:["司机身份待核对","Driver identity needs verification"],
+  send:["发送 WhatsApp","Send WhatsApp"], sent:["已发送","Sent"], failed:["草稿打开失败，请核对后重试。","Could not open the draft. Verify and retry."],
+  unknown:["发送结果待核对，请查看 WhatsApp。","Send result unconfirmed. Check WhatsApp."],
+  conflict:["预计无法赶上下次接车，需先调整安排。","Estimated to miss the next pickup. Adjust the schedule before sending."],
+  unverified:["多批接车之间的行驶时间尚未核验。","Travel time between pickup batches is unverified."],
+  expired:["该时段已结束。","This time window has ended."], routeError:["Google 路线计算失败，请检查地址或 Routes 配置。","Google route calculation failed. Check the address or Routes configuration."],
+  routeSetup:["道路优化等待 Google Routes 配置。","Google Routes setup is needed for road-time optimization."],
+  unknownError:["请求失败，请检查窗口和网络连接。","Request failed. Check the browser and network connection."],
+  noPhoneLogin:["WhatsApp 会话需要重新授权","WhatsApp session needs authorization"],
+  opened:["已打开 WhatsApp App，请核对收件人和草稿后发送。","WhatsApp app opened. Check the recipient and draft before sending."],
+  cancelled:["已取消打开 WhatsApp。","Opening WhatsApp was cancelled."],
+  whatsappFailed:["未能准备 WhatsApp 草稿。","WhatsApp draft could not be prepared."],
+  moreDrivers:["显示更多司机","Show more drivers"],
+  linkingWhatsApp:["正在打开 WhatsApp App…","Opening the WhatsApp app…"],
+  phoneProfileBusy:["WhatsApp 专用浏览器被占用。请完成扫码并关闭授权窗口后再发送。","The dedicated WhatsApp browser is in use. Finish linking WhatsApp and close the sign-in window before sending."],
+  noSourceLogin:["Morpheus 会话需要重新授权","Morpheus session needs authorization"]
+};
+const get = id => document.getElementById(id);
+let lang = localStorage.getItem("work-home-lang") === "en" ? 1 : 0;
+const say = key => words[key]?.[lang] || key;
+const errText = value => {
+  if (value?.includes("关闭占用专用配置的窗口")) return say("phoneProfileBusy");
+  if (value?.includes(" / ")) return value.split(" / ")[lang];
+  if (value === words.noPhoneLogin[0]) return say("noPhoneLogin");
+  if (value === words.noSourceLogin[0]) return say("noSourceLogin");
+  return lang && /[\u3400-\u9fff]/.test(value || "") ? say("unknownError") : value;
+};
+const element = (tag, content, parent, className) => {
+  const item = document.createElement(tag);
+  item.textContent = content || "";
+  if (className) item.className = className;
+  parent.append(item);
+  return item;
+};
+function button(parent,key,handler,disabled=false,style="") {
+  const item = element("button",say(key),parent,style);
+  item.type = "button";
+  item.disabled = disabled;
+  item.onclick = handler;
+  return item;
+}
+const start = get("start");
+const local = new Date(Date.now() + 8 * 3600000);
+local.setUTCMinutes(0,0,0);
+start.value = local.toISOString().slice(0,16);
+let state = {}, pending = false, selected = new Set(), focus = "", segment = 0, problem = "", feedback = "";
+let pendingPlanReview = null, scheduleReview = [];
+const drafts = new Map();
+const recipientEdits = new Map();
+const roster = () => state.roster || [];
+const locked = () => pending || state.busy;
+const validWindow = () => state.start?.slice(0,16) === start.value;
+const routeAllowed = () => !locked() && validWindow();
+let activeMap = null;
+async function api(path, data) {
+  const options = {headers:{"X-Work-Home":"1"},cache:"no-store"};
+  if (data !== undefined) {
+    options.method = "POST";
+    if (data instanceof FormData) options.body = data;
+    else {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(data);
+    }
+  }
+  const response = await fetch("/api/work-home/" + path,options);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || say("unknownError"));
+  return result;
+}
+let timer, driverLimit = 60;
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    const next = await api("status");
+    if (next.version && next.version !== state.version) {
+      focus = next.roster.find(row=>row.trips.length)?.id || "";
+      selected.clear();
+      drafts.clear();
+      recipientEdits.clear();
+      start.value = next.start.slice(0,16);
+      segment = 0;
+      driverLimit = 60;
+    }
+    const {captures:nextCaptures,...nextData} = next;
+    const {captures:currentCaptures,...currentData} = state;
+    const changed = JSON.stringify(nextData) !== JSON.stringify(currentData);
+    const newWorkbook = Boolean(next.contacts && next.contacts.timestamp !== state.contacts?.timestamp);
+    if (newWorkbook) drafts.clear();
+    state = next;
+    if (changed) draw();
+    else if (JSON.stringify(nextCaptures) !== JSON.stringify(currentCaptures)) drawStatus();
+    if (newWorkbook && get("contactDialog").open) showContacts(1);
+  } catch (error) { problem = error.message; draw(); }
+  timer = setTimeout(refresh,state.busy || state.captures?.pending || state.whatsapp_authorizing ? 1200 : 9000);
+}
+async function run(path,data={}) {
+  if (locked()) return;
+  clearTimeout(timer);
+  problem = feedback = "";
+  pending = true;
+  draw();
+  let result;
+  try { result = await api(path,data); }
+  catch (error) { problem = error.message; }
+  finally { pending = false; await refresh(); draw(); }
+  return result;
+}
+async function plan(ids) {
+  const current = new Map(ids.map(id=>[id,state.plans?.[id]?.id]));
+  const accepted = await run("plan",{version:state.version,drivers:ids,delay_minutes:0});
+  if (accepted) {
+    pendingPlanReview = current;
+    reviewPlannedRuns();
+  }
+}
+const themePreference = matchMedia("(prefers-color-scheme: dark)");
+const themeButton = get("theme");
+let preferredTheme = localStorage.getItem("work-home-theme");
+function renderThemeButton() {
+  themeButton.textContent = say(document.documentElement.dataset.theme === "dark" ? "lightTheme" : "darkTheme");
+}
+function applyTheme() {
+  document.documentElement.dataset.theme = ["light","dark"].includes(preferredTheme)
+    ? preferredTheme : (themePreference.matches ? "dark" : "light");
+  renderThemeButton();
+}
+themeButton.onclick = ()=>{
+  preferredTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("work-home-theme",preferredTheme);
+  applyTheme();
+};
+themePreference.addEventListener("change",applyTheme);
+applyTheme();
+
+function updateLanguage() {
+  document.documentElement.lang = lang ? "en-SG" : "zh-SG";
+  renderThemeButton();
+  get("language").textContent = lang ? "中文" : "English";
+  for (const item of document.querySelectorAll("[data-key]")) item.textContent = say(item.dataset.key);
+  get("search").placeholder = say("search");
+  get("search").setAttribute("aria-label",say("search"));
+  draw();
+}
+function renderRoster() {
+  const parent = get("drivers");
+  const query = get("search").value.trim().toLowerCase();
+  const filtered = roster().filter(row => (!get("eligible").checked || row.trips.length) &&
+    (row.name.toLowerCase().includes(query) || row.trips.some(t=>t.plate.toLowerCase().includes(query))));
+  const eligible = roster();
+  get("driverCount").textContent = filtered.length + " / " + roster().length;
+  const checked = get("selectAll");
+  checked.disabled = !routeAllowed() || !eligible.length;
+  checked.checked = Boolean(eligible.length && eligible.every(row=>selected.has(row.id)));
+  checked.indeterminate = !checked.checked && eligible.some(row=>selected.has(row.id));
+  checked.onchange = () => {
+    eligible.forEach(row => checked.checked ? selected.add(row.id) : selected.delete(row.id));
+    draw();
+  };
+  const scrollAt = parent.scrollTop;
+  for (const item of parent.querySelectorAll(".driver")) revealObserver.unobserve(item);
+  parent.replaceChildren();
+  if (!filtered.length) element("p",say(state.version ? "none" : "noData"),parent,"notice");
+  for (const row of filtered.slice(0,driverLimit)) {
+    const line = element("div","",parent,"driver" + (focus === row.id ? " current":""));
+    const checkbox = element("input","",line);
+    checkbox.type = "checkbox";
+    checkbox.setAttribute("aria-label",say("selectDriver") + " " + row.name);
+    checkbox.disabled = !routeAllowed();
+    checkbox.checked = selected.has(row.id);
+    checkbox.onchange = () => { checkbox.checked ? selected.add(row.id) : selected.delete(row.id); draw(); };
+    const open = button(line,"",()=>{focus=row.id; segment=0; feedback=""; draw();},false,"driver-open");
+    if (focus === row.id) open.setAttribute("aria-current","true");
+    element("b",row.name,open);
+    const plates = [...new Set(row.trips.map(t=>t.plate).filter(Boolean))].join(" / ");
+    if (plates) element("small",plates,open);
+    element("span",String(row.trips.length),line,"count");
+  }
+  if (filtered.length > driverLimit) button(parent,"moreDrivers",()=>{driverLimit+=60;renderRoster();});
+  parent.scrollTop = scrollAt;
+  watchReveal(parent.querySelectorAll(".driver"));
+}
+function mapLink(host,link) {
+  const a = element("a",say("openMap"),host,"link-button");
+  a.href = link.url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+}
+function captureFor(route,index) {
+  const key = route.id + ":" + index;
+  if (activeMap?.key === key) return activeMap;
+  if (activeMap?.url) URL.revokeObjectURL(activeMap.url);
+  const capture = {key};
+  activeMap = capture;
+  capture.blob = fetch("/api/work-home/map/" + route.id + "/" + index + "/image",
+    {headers:{"X-Work-Home":"1"}}).then(response=>{
+      if (!response.ok) throw new Error(say("captureError"));
+      return response.blob();
+    });
+  return capture;
+}
+function imageFor(row,route,index) {
+  const capture = captureFor(route,index);
+  if (!capture.cards) capture.cards = {};
+  capture.cards[lang] ||= routeImage(row,route,index,capture.blob);
+  return capture.cards[lang];
+}
+const routePreview = get("routePreview");
+const routePreviewImage = get("routePreviewImage");
+routePreview.addEventListener("close",()=>{
+  URL.revokeObjectURL(routePreviewImage.src);
+  routePreviewImage.removeAttribute("src");
+});
+
+function showMap(host,row,route) {
+  const index = segment;
+  const placeholder = element("div","",host,"map-placeholder");
+  element("h3",say("mapLoading"),placeholder);
+  placeholder.setAttribute("role","status");
+  const capture = captureFor(route,index);
+  imageFor(row,route,index).then(blob=>{
+    if (activeMap !== capture || !host.isConnected) return;
+    if (capture.urlLanguage !== lang) {
+      if (capture.url) URL.revokeObjectURL(capture.url);
+      capture.url = URL.createObjectURL(blob);
+      capture.urlLanguage = lang;
+    }
+    host.replaceChildren();
+    const thumbnail = button(host,"",()=>{
+      routePreviewImage.alt = say("routePreview");
+      routePreviewImage.src = URL.createObjectURL(blob);
+      routePreview.showModal();
+    },false,"snapshot-trigger");
+    thumbnail.setAttribute("aria-label",say("enlargeSnapshot"));
+    thumbnail.title = say("enlargeSnapshot");
+    const img = element("img","",thumbnail);
+    img.alt = say("map");
+    img.src = capture.url;
+  }).catch(()=>{
+    if (activeMap !== capture || !host.isConnected) return;
+    placeholder.replaceChildren();
+    element("h3",say("captureError"),placeholder);
+    const links = element("div","",placeholder,"links");
+    button(links,"retry",()=>{ activeMap=null; renderRoute(); });
+    mapLink(links,route.links[index]);
+  });
+}
+async function routeImage(row,route,index,mapBlob) {
+  const link = route.links[index];
+  const map = mapBlob ? await createImageBitmap(await mapBlob) : null;
+  const canvas = document.createElement("canvas");
+  const width = map ? 720 : 400;
+  const scale = 2.5;
+  const panelWidth = map ? 218 : width;
+  const mapWidth = width - panelWidth;
+  const margin = 13;
+  const pen = canvas.getContext("2d");
+  const font = "12px system-ui";
+  const mapHeight = map ? Math.round(map.height * mapWidth / map.width) : 0;
+  pen.font = font;
+  const stops = link.stops.map(stop=>{
+    const lines = [];
+    let line = "";
+    for (const word of stop.split(/\s+/)) {
+      if (line && pen.measureText(line + " " + word).width > panelWidth - 49) {
+        lines.push(line);
+        line = "";
+      }
+      line += (line ? " " : "") + word;
+    }
+    return [...lines,line];
+  });
+  const stopHeight = stops.reduce((height,lines)=>height + Math.max(34,lines.length * 15 + 14),0);
+  const metrics = Number.isFinite(link.seconds) && Number.isFinite(link.meters);
+  const bottom = metrics ? 32 : 12;
+  const height = Math.max(mapHeight, 79 + stopHeight + bottom);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  pen.scale(scale,scale);
+  pen.imageSmoothingQuality = "high";
+  pen.fillStyle = "#f4f8f6";
+  pen.fillRect(0,0,width,height);
+  if (map) {
+    // Keep the complete map, including the copyright and scale at its edges.
+    pen.drawImage(map,panelWidth,(height - mapHeight) / 2,mapWidth,mapHeight);
+    map.close();
+  }
+  pen.fillStyle = "#fff";
+  pen.fillRect(0,0,panelWidth,height);
+  pen.fillStyle = "#e0e9e5";
+  if (map) pen.fillRect(panelWidth-1,0,1,height);
+  pen.fillStyle = "#173e35";
+  pen.font = "bold 15px system-ui";
+  pen.fillText(row.name,margin,23,panelWidth - 2 * margin);
+  pen.font = font;
+  const plates = [...new Set(row.trips.map(trip=>trip.plate).filter(Boolean))].join(" / ");
+  const caption = link.at.slice(0,16).replace("T"," ") + " SGT · " + (index + 1) + "/" + route.links.length;
+  pen.fillText(caption,margin,42,panelWidth - 2 * margin);
+  if (plates) pen.fillText(plates,margin,60,panelWidth - 2 * margin);
+  let y = 72;
+  stops.forEach((lines,i)=>{
+    const continuing = index > 0 && route.links[index - 1].at === link.at;
+    const stopBox = Math.max(29,lines.length * 15 + 9);
+    pen.strokeStyle = "#d6e4df";
+    pen.beginPath();
+    pen.roundRect(30,y,panelWidth - 30 - margin,stopBox,5);
+    pen.stroke();
+    pen.fillStyle = i === stops.length - 1 ? "#aa362e" : "#173e35";
+    pen.fillText(i ? String(i) : continuing ? "↪" : "↑",margin,y + 18);
+    pen.fillStyle = "#173e35";
+    lines.forEach((line,j)=>pen.fillText(line,38,y + 17 + j * 15,panelWidth - 48));
+    y += stopBox + 5;
+  });
+  if (metrics) {
+    pen.font = "bold 13px system-ui";
+    pen.fillStyle = "#177355";
+    pen.fillText(Math.ceil(link.seconds / 60) + " min · " + (link.meters / 1000).toFixed(1) + " km",margin,y + 15);
+  }
+  return new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+}
+async function copyImage(row,route,index,stopCard=false) {
+  const image = stopCard ? routeImage(row,route,index) : imageFor(row,route,index);
+  try {
+    await navigator.clipboard.write([new ClipboardItem({"image/png":image})]);
+    feedback = "imageCopied";
+  } catch {
+    try {
+      const blob = await image;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "lylo-work-to-home-" + (index + 1) + ".png";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      feedback = "imageSaved";
+    } catch { feedback = "imageError"; }
+  }
+  drawStatus();
+}
+function renderRoute() {
+  const row = roster().find(item=>item.id===focus);
+  const route = state.plans?.[focus];
+  const actions = get("routeActions"), body = get("routeBody");
+  actions.replaceChildren();
+  body.replaceChildren();
+  get("routeTitle").textContent = row?.name || say("noDriver");
+  get("subtitle").textContent = row ? row.trips.length + " " + say("trips") : "";
+  const contact = get("routePhone");
+  contact.hidden = !row;
+  contact.replaceChildren();
+  if (row) {
+    element("span",say("driverPhone") + " · ",contact);
+    const number = row.phone_source === "conflict" ? say("conflicts") : row.phone || say("noDriverPhone");
+    element(row.phone ? "strong" : "span",number,contact);
+  }
+  if (state.historical && row?.trips.length && !route) {
+    button(actions,"plan",()=>plan([row.id]),!routeAllowed());
+    if (state.errors?.[focus]) element("p",say("routeError"),body,"warning");
+    const content = element("div","",body,"route-content");
+    element("h3",say("history"),content);
+    const trips = element("ul","",content,"timeline");
+    for (const trip of [...row.trips].sort((a,b)=>a.at.localeCompare(b.at))) {
+      const line = element("li","",trips);
+      element("span","↑",line,"stop-index");
+      element("span",trip.at.slice(11,16)+" SGT · "+trip.pickup+" → "+trip.dropoff+
+        " · "+say(trip.completed ? "tripCompleted" : "tripRecorded"),line);
+    }
+    return;
+  }
+  if (!row || !route) {
+    const view = element("div","",body,"empty");
+    element("h3",say(!row ? "noDriver" : row.trips.length ? "noPlan" : "noTrips"),view);
+    if (state.errors?.[focus]) element("p",say("routeError"),view,"warning");
+    if (row?.trips.length) button(actions,"plan",()=>plan([row.id]),!routeAllowed());
+    return;
+  }
+  segment = Math.min(segment,route.links.length - 1);
+  const link = route.links[segment];
+  button(actions,"copy",async ()=>{
+    const links = route.links.map(item=>item.url).join("\n");
+    try {
+      await navigator.clipboard.writeText(links);
+      feedback = "copied";
+    } catch {
+      get("copyText").value = links;
+      get("copyDialog").showModal();
+      get("copyText").select();
+    }
+    drawStatus();
+  });
+  button(actions,"copyImage",()=>copyImage(row,route,segment));
+  button(actions,"copyCard",()=>copyImage(row,route,segment,true));
+  mapLink(actions,link);
+  button(actions,"plan",()=>plan([row.id]),!routeAllowed());
+  const content = element("div","",body,"route-content");
+  const timing = link.seconds !== undefined ? " · " + Math.ceil(link.seconds / 60) + " min · " + (link.meters / 1000).toFixed(1) + " km" : "";
+  element("p",say(route.method) + timing,content,"notice");
+  if (route.schedule_conflicts?.length) {
+    const alert = element("section","",content,"dropoff-alert");
+    element("h3",say("scheduleConflict"),alert);
+    renderScheduleEvents(alert,route.schedule_conflicts);
+    if (route.method === "schedule") element("p",say("scheduleOnly"),alert);
+  }
+  if (state.historical) element("p",say("historicalRoute"),content,"notice");
+  else if (!state.road_ready) element("p",say("routeSetup"),content,"notice");
+  const tabs = element("div","",content,"segment-tabs");
+  route.links.forEach((item,index)=>{
+    const tab=button(tabs,"",()=>{segment=index;renderRoute();});
+    tab.textContent = (lang ? say("segment")+" "+(index+1) : "第 "+(index+1)+" 段")+" · "+item.at.slice(11,16);
+    tab.setAttribute("aria-pressed",String(index===segment));
+  });
+  showMap(element("figure","",content,"map"),row,route);
+  const stops = element("ol","",content,"timeline");
+  link.stops.forEach((stop,index)=>{
+    const li = element("li","",stops);
+    const continuation = segment > 0 && route.links[segment - 1].at === link.at;
+    const label = index ? String(index) : continuation ? "↪" : "↑";
+    const marker = element("span",label,li,"stop-index");
+    marker.title = say(index ? "drop" : "pickup");
+    element("span",stop,li);
+  });
+  const exp = Date.parse(state.start) + 3600000 <= Date.now();
+  if (exp) element("p",say("expired"),content,"warning");
+  for (const warning of route.warnings) element("p",say(warning === "pickup_conflict" ? "conflict":"unverified"),content,"warning");
+  if (row.ambiguous && row.phone_source !== "excel") element("p",say("identity"),content,"warning");
+  const sender = element("form","",content,"send-line");
+  const recipient = element("div","",sender,"recipient");
+  const phoneLabel = element("label",say("recipient"),recipient);
+  const phone = element("input","",phoneLabel);
+  const editingPhone = recipientEdits.has(route.id);
+  phone.type = "tel";
+  phone.autocomplete = "off";
+  phone.required = true;
+  phone.disabled = locked();
+  phone.readOnly = !editingPhone;
+  phone.maxLength = 40;
+  phone.placeholder = "+65 …";
+  const verified = row.phone_source === "excel" ? row.phone : "";
+  const candidates = row.phone_candidates || [];
+  const draft = drafts.get(route.id) || {
+    message:"Hi, this is Lylo Transport Operator. Here is your Work to Home drop-off route for " +
+      state.start.slice(0,10) + " (Singapore time). Please open each section in order.\n\n" +
+      route.links.map((item,index)=>(index+1)+". "+item.at.slice(11,16)+" SGT — "+item.url).join("\n\n")
+  };
+  phone.value = recipientEdits.get(route.id) ?? draft.phone ?? verified;
+  if (!editingPhone) {
+    button(recipient,"modifyRecipient",()=>{
+      recipientEdits.set(route.id,phone.value);
+      renderRoute();
+      const input = get("routeBody").querySelector(".recipient input");
+      input.focus();
+      input.select();
+    },locked() || !validWindow());
+  }
+  if (candidates.length) element("small",say("candidates") + " · " + candidates.join(" / "),recipient,"warning");
+  const messageLabel = element("label",say("draftText"),sender,"draft-text");
+  const message = element("textarea","",messageLabel);
+  message.value = draft.message;
+  message.rows = 5;
+  message.required = true;
+  message.disabled = locked();
+  if (row.phone_source === "conflict") element("small",say("conflicts"),sender,"warning");
+  else if (!verified && !draft.phone) element("small",say("enterRecipient"),sender,"warning");
+  const blocked = !routeAllowed() || exp || editingPhone ||
+    ["sent","unknown"].includes(route.send_state) || route.warnings.includes("pickup_conflict");
+  const savePhone = editingPhone ? button(recipient,"savePhone",async()=>{
+    if (!phone.reportValidity()) return;
+    const result = await run("recipient",{driver:row.id,plan:route.id,phone:phone.value});
+    if (result) {
+      recipientEdits.delete(route.id);
+      drafts.set(route.id,{phone:result.phone,message:message.value,phoneSaved:true});
+      renderRoute();
+    }
+  },locked() || !validWindow() || !phone.value.trim() || phone.value === verified) : null;
+  if (editingPhone) {
+    button(recipient,"cancelRecipientEdit",()=>{
+      recipientEdits.delete(route.id);
+      renderRoute();
+      get("routeBody").querySelector(".recipient button")?.focus();
+    },locked());
+    element("small",say(exp ? "historicalPhoneHelp" : "saveRecipientHelp"),recipient);
+  }
+  const confirmDraft = element("button",say("confirm"),sender);
+  confirmDraft.type = "submit";
+  confirmDraft.disabled = blocked;
+  const send = button(sender,"send",async()=>{
+    if (locked() || state.whatsapp_authorizing || !draft.confirmation) return;
+    const token = draft.confirmation;
+    draft.confirmation = "";
+    await run("send",{driver:row.id,plan:route.id,confirmation:token});
+  },blocked || state.whatsapp_authorizing || !draft.confirmation,"primary");
+  const feedbackLine = element("small",draft.confirmation ? say(draft.saved_phone ? "recipientSaved" : "confirmed")
+    : draft.phoneSaved ? say("phoneSaved") : "",sender);
+  feedbackLine.setAttribute("role","status");
+  function edited() {
+    drafts.set(route.id,{message:message.value,phone:phone.value});
+    draft.confirmation = "";
+    send.disabled = true;
+    feedbackLine.textContent = "";
+  }
+  message.oninput = edited;
+  phone.oninput = ()=>{
+    recipientEdits.set(route.id,phone.value);
+    savePhone.disabled = locked() || !validWindow() || !phone.value.trim() || phone.value === verified;
+  };
+  sender.onsubmit = async event => {
+    event.preventDefault();
+    if (blocked) return;
+    const reviewed = await run("confirm",{driver:row.id,plan:route.id,phone:phone.value,message:message.value});
+    if (reviewed) { drafts.set(route.id,reviewed); renderRoute(); }
+  };
+  if (route.send_state) {
+    const needsWhatsAppLogin = route.send_state === "failed" &&
+      (state.problem?.includes("WhatsApp session needs authorization") ||
+       state.problem?.includes("关闭占用专用配置的窗口"));
+    element("p",route.send_state === "opening" ? say("linkingWhatsApp") : needsWhatsAppLogin ? errText(state.problem) : say(route.send_state),content,
+      needsWhatsAppLogin ? "warning" : "notice");
+  }
+}
+function drawError() {
+  const value = problem || state.whatsapp_problem || state.problem || "";
+  get("error").textContent = errText(value);
+  get("error").hidden = !value;
+}
+function drawStatus() {
+  get("connection").textContent = say(state.access_ready ? "connected" : "disconnected");
+  const active = roster().filter(row=>row.trips.length);
+  const loaded = state.version ? active.length+" "+say("matched")+" · "+active.reduce((n,r)=>n+r.trips.length,0)+" "+say("trips")
+    +(state.excluded ? " · "+state.excluded+" "+say("excluded"):"")
+    +(state.historical ? " · "+say("history"):"") : say("noData");
+  const status = locked() ? say(({load:"reading",plan:"planning",send:"sending",compare_dropoff:"comparingDropoff"})[state.operation] || "working")
+    : feedback ? say(feedback) : state.version && !validWindow() ? say("changed") : loaded;
+  const images = state.captures;
+  get("status").textContent = status + (images?.total && !feedback
+    ? " · " + say("capturesReady") + " " + images.ready + "/" + images.total +
+      (images.failed ? " · " + say("capturesFailed") + " " + images.failed : "") : "");
+  get("load").disabled = start.disabled = locked();
+  const authMessage = state.whatsapp_authorizing ? "linkingWhatsApp" :
+    ({opened:"opened",cancelled:"cancelled",failed:"whatsappFailed"})[state.whatsapp_auth];
+  if (authMessage) get("status").append(" · " + say(authMessage));
+  get("uploadContacts").disabled = get("importLink").disabled = locked();
+  const contacts = get("contactSummary");
+  contacts.replaceChildren();
+  if (state.contacts) {
+    const {filename,rows,matched,conflicts} = state.contacts;
+    element("span",filename + " · " + say("imported") + " " + rows +
+      " · " + say("matchedNumbers") + " " + matched + (conflicts ? " · " + say("conflicts") + " " + conflicts : ""),contacts);
+    button(contacts,"contactDetails",()=>showContacts(1));
+  }
+  get("planAll").disabled = !routeAllowed() || !active.length;
+  get("addDropoff").disabled = !routeAllowed() || state.historical || !active.length;
+  get("planSelected").disabled = !routeAllowed() || !active.some(row=>selected.has(row.id));
+  get("planSelected").textContent = say("planSelected") + (selected.size ? " · " + selected.size : "");
+  drawError();
+}
+function draw() {
+  drawStatus();
+  renderRoster();
+  renderRoute();
+  if (get("dropoffDialog").open) renderDropoff();
+  reviewPlannedRuns();
+  if (get("scheduleDialog").open) renderScheduleReview();
+}
+function renderScheduleEvents(target, events, insertion=false) {
+  const list = element("ul","",target);
+  const time = iso=>iso.slice(5,16).replace("T"," ")+" SGT";
+  for (const event of events) {
+    const cause = event.stage === "previous" ? "previousRun" : insertion ? "laterRun" : "scheduledRunRisk";
+    element("li",(event.name ? event.name+" · " : "")+say(cause)+
+      " · "+say("scheduledPickup")+" "+time(event.scheduled)+
+      " · "+say("estimatedAvailable")+" "+time(event.projected)+
+      " (+"+Math.ceil(event.late/60)+" min)",list);
+  }
+}
+function renderScheduleReview() {
+  const target = get("scheduleResults");
+  target.replaceChildren();
+  element("p",say("scheduleNotice"),target);
+  renderScheduleEvents(target,scheduleReview);
+  if (scheduleReview.some(item=>item.scheduleOnly)) element("p",say("scheduleOnly"),target);
+}
+function reviewPlannedRuns() {
+  if (!pendingPlanReview || locked()) return;
+  scheduleReview = [];
+  for (const [id,prevId] of pendingPlanReview) {
+    const route = state.plans?.[id];
+    if (!route || route.id === prevId) continue;
+    const name = roster().find(row=>row.id===id)?.name;
+    for (const event of route.schedule_conflicts || []) {
+      scheduleReview.push({...event,name,scheduleOnly:route.method === "schedule"});
+    }
+  }
+  pendingPlanReview = null;
+  if (!scheduleReview.length) return;
+  renderScheduleReview();
+  if (!get("scheduleDialog").open) get("scheduleDialog").showModal();
+}
+get("closeSchedule").onclick = ()=>get("scheduleDialog").close();
+let comparingDropoff = false;
+function renderDropoff() {
+  const target = get("dropoffResults");
+  target.replaceChildren();
+  get("dropoffScope").textContent = say(selected.size ? "selectedScope" : "allScope");
+  get("compareDropoff").disabled = locked() || !validWindow();
+  get("dropoffPostal").disabled = get("dropoffDeparture").disabled = get("dropoffDelay").disabled = locked();
+  if (!comparingDropoff) return;
+  if (locked() && !state.dropoff) {
+    element("p",say("comparingDropoff"),target,"notice");
+    return;
+  }
+  const result = state.dropoff;
+  if (problem || state.problem) {
+    element("p",errText(problem || state.problem),target,"notice error");
+    return;
+  }
+  if (!result) return;
+  element("p",say(result.source === "maps" ? "estimatesFromMaps" : "estimatesFromRoutes"),target,"notice");
+  if (result.unverified) element("p",say("unverifiedDropoff"),target,"warning");
+  if (result.conflicts?.length) {
+    const alert = element("section","",target,"dropoff-alert");
+    alert.setAttribute("role","alert");
+    element("h3",say("scheduleConflict"),alert);
+    renderScheduleEvents(alert,result.conflicts,true);
+    if (result.choices.length) element("p",say("safeAlternatives"),alert);
+    else element("p",say("noSafeDropoff"),alert);
+    if (result.can_expand) button(alert,"rerouteAll",()=>compareDropoff([]),locked() || !validWindow());
+  }
+  for (const [index,row] of result.choices.entries()) {
+    const card = element("article","",target,"dropoff-choice");
+    element("h3",(index ? "" : say("recommended")+" · ")+row.name,card);
+    element("p",row.at.slice(0,16).replace("T"," ")+" SGT · "+row.pickup,card,"notice");
+    const mins = Math.round(row.extra / 60);
+    element("p",say("addedTime")+": "+(mins > 0 ? "+" : "")+mins+" min"+
+      (row.next_pickup ? " · "+say("nextPickup")+" "+row.next_pickup.slice(11,16)+" SGT" : "")+
+      (row.projected_next ? " · "+say("estimatedAvailable")+" "+row.projected_next.slice(11,16)+" SGT" : ""),card);
+    const stops = element("ol","",card);
+    for (const stop of row.drops) element("li",stop,stops);
+    button(card,"applyDropoff",async()=>{
+      const applied=await run("dropoff/apply",{version:state.version,comparison:result.id,driver:row.driver});
+      if (applied) {
+        focus=applied.driver;
+        segment=0;
+        feedback="insertion";
+        get("dropoffDialog").close();
+        draw();
+      }
+    },locked() || !validWindow(),index ? "" : "primary");
+  }
+  element("p",say("localDropoff"),target,"notice");
+}
+get("addDropoff").onclick = ()=>{
+  comparingDropoff=false;
+  renderDropoff();
+  get("dropoffDialog").showModal();
+};
+get("closeDropoff").onclick = ()=>get("dropoffDialog").close();
+async function compareDropoff(drivers) {
+  const postal=get("dropoffPostal").value.trim();
+  const departure=get("dropoffDeparture").value;
+  const delay_minutes=Number(get("dropoffDelay").value);
+  comparingDropoff=true;
+  await run("dropoff/compare",{version:state.version,postal,drivers,delay_minutes,
+    ...(departure ? {departure:departure+":00+08:00"} : {})});
+}
+get("dropoffForm").onsubmit = event=>{
+  event.preventDefault();
+  compareDropoff([...selected]);
+};
+for (const input of ["dropoffPostal","dropoffDeparture","dropoffDelay"]) {
+  get(input).oninput=()=>{
+    comparingDropoff=false;
+    renderDropoff();
+  };
+}
+let contactSearchTimer, contactRequest = 0;
+async function showContacts(page) {
+  const request = ++contactRequest;
+  try {
+    const q = get("contactSearch").value.trim();
+    const data = await api("contacts?" + new URLSearchParams({page,q}));
+    if (contactRequest !== request) return;
+    page = data.page;
+    const host = get("contactRows");
+    host.replaceChildren();
+    if (!data.rows.length) element("p",say("noContacts"),host);
+    for (const row of data.rows) {
+      const details = element("details","",host);
+      const label = row.fields.find(field=>/^(driver name|driver|name|司机姓名|姓名)$/i.test(field.column) && field.value);
+      element("summary",(label?.value ? label.value + " · " : "") + row.sheet + " #" + row.line,details);
+      button(details,"edit",()=>openContactEditor(row,page));
+      const fields = element("dl","",details);
+      for (const item of row.fields) {
+        element("dt",item.column,fields);
+        element("dd",String(item.value ?? "—"),fields);
+      }
+    }
+    const pages = Math.max(1,Math.ceil(data.total / 20));
+    get("contactPage").textContent = page + " / " + pages;
+    get("previousContacts").disabled = page === 1;
+    get("nextContacts").disabled = page === pages;
+    get("previousContacts").onclick = ()=>showContacts(page - 1);
+    get("nextContacts").onclick = ()=>showContacts(page + 1);
+    if (!get("contactDialog").open) get("contactDialog").showModal();
+  } catch (error) { problem = error.message; drawError(); }
+}
+let editRow, editPage;
+function openContactEditor(row,page) {
+  editRow = row; editPage = page;
+  get("editPhone").setCustomValidity("");
+  const field = pattern=>row?.fields.find(item=>pattern.test(item.column))?.value || "";
+  get("editId").value = field(/^(driver.*id|driver code|driver username|username|eds no\.?|司机编号)$/i);
+  get("editName").value = field(/^(driver name|driver|name|full name|司机姓名|姓名)$/i);
+  get("editPhone").value = field(/^number$/i);
+  get("editDialog").showModal();
+}
+function showImportedContacts() {
+  drafts.clear();
+  draw();
+  clearTimeout(contactSearchTimer);
+  get("contactSearch").value = "";
+  return showContacts(1);
+}
+get("openContacts").onclick = ()=>showContacts(1);
+get("uploadContacts").onclick = ()=>get("contactFile").click();
+get("contactFile").onchange = async event=>{
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file || locked()) return;
+  const form = new FormData();
+  form.append("file",file);
+  if (await run("contacts",form)) await showImportedContacts();
+};
+get("contactSearch").oninput = ()=>{
+  contactRequest++;
+  clearTimeout(contactSearchTimer);
+  contactSearchTimer=setTimeout(()=>showContacts(1),175);
+};
+get("addContact").onclick = ()=>openContactEditor(null,1);
+get("closeEdit").onclick = ()=>get("editDialog").close();
+get("editForm").onsubmit = async event=>{
+  event.preventDefault();
+  const saved = await run("contacts/edit",{upload:editRow?.upload,sheet:editRow?.sheet,line:editRow?.line,
+    driver_id:get("editId").value,name:get("editName").value,phone:get("editPhone").value});
+  if (saved) { get("editDialog").close(); drafts.clear(); showContacts(editPage); }
+  else if (problem) {get("editPhone").setCustomValidity(errText(problem));get("editPhone").reportValidity();}
+};
+get("editPhone").oninput = ()=>get("editPhone").setCustomValidity("");
+get("importLink").onclick = ()=>get("linkDialog").showModal();
+get("closeLink").onclick = ()=>get("linkDialog").close();
+get("linkForm").onsubmit = async event=>{
+  event.preventDefault();
+  const saved = await run("contacts/link",{url:get("workbookUrl").value});
+  if (saved) {get("linkDialog").close(); await showImportedContacts(); }
+  else if (problem) {get("workbookUrl").setCustomValidity(errText(problem));get("workbookUrl").reportValidity();}
+};
+get("workbookUrl").oninput = ()=>get("workbookUrl").setCustomValidity("");
+get("mapSetup").onclick = ()=>get("mapSetupDialog").showModal();
+get("closeMapSetup").onclick = ()=>get("mapSetupDialog").close();
+get("mapSetupForm").onsubmit = async event=>{
+  event.preventDefault();
+  const key = get("routesKey");
+  const saved = await run("map/setup",{routes:key.value});
+  if (saved) { key.value=""; get("mapSetupDialog").close(); }
+  else if (problem) { key.setCustomValidity(errText(problem)); key.reportValidity(); }
+};
+get("routesKey").oninput = ()=>get("routesKey").setCustomValidity("");
+get("filters").onsubmit = e=>{e.preventDefault();run("load",{start:start.value+":00+08:00"});};
+get("planAll").onclick = ()=>plan(roster().filter(row=>row.trips.length).map(row=>row.id));
+get("planSelected").onclick = ()=>plan(roster().filter(row=>selected.has(row.id) && row.trips.length).map(row=>row.id));
+get("search").oninput = get("eligible").onchange = ()=>{driverLimit=60;renderRoster();};
+get("language").onclick = ()=>{lang=1-lang;localStorage.setItem("work-home-lang",lang ? "en":"zh");updateLanguage();};
+start.oninput = draw;
+const revealObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) {
+      entry.target.classList.add("appeared");
+      revealObserver.unobserve(entry.target);
+    }
+  }
+},{threshold:0.08});
+function watchReveal(elements) {
+  for (const item of elements) revealObserver.observe(item);
+}
+watchReveal(document.querySelectorAll(".reveal"));
+updateLanguage();
+refresh().then(()=>{
+  if (!state.version && !state.busy && !problem) run("load",{start:start.value+":00+08:00"});
+});

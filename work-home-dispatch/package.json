@@ -1,0 +1,7 @@
+{
+  "name": "lylo-work-to-home",
+  "private": true,
+  "scripts": {"build": "esbuild src/atmosphere.js --bundle --minify --format=esm --outfile=static/atmosphere.js"},
+  "dependencies": {"three": "0.187.0"},
+  "devDependencies": {"esbuild": "0.25.12"}
+}

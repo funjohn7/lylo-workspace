@@ -4,12 +4,35 @@ Lylo Ops workspace for trip management, driver coordination, route planning, and
 
 ## Work to Home
 
-Work to Home is the first workspace module. It helps operations teams organize trips by driver and review drop-off routes.
+Plan routes for one or more drivers, preview and copy map snapshots, and prepare WhatsApp route drafts. The current version runs locally. The hosted Ops site and company sign-in are pending.
 
-- Review driver schedules and trips within a selected time window.
-- Plan routes for one driver or several drivers at once.
-- Preview routes, copy map links and snapshots, and prepare driver handoffs.
+## Run locally
 
-## Repository scope
+Use Python, Node.js, and Google Chrome. WhatsApp draft handoff uses the macOS app.
 
-This public repository provides a project overview. The operational application is intended for authorized Lylo Ops users.
+```sh
+python3 -m venv lylo-autoentry/.venv
+lylo-autoentry/.venv/bin/python -m pip install -r lylo-autoentry/requirements.txt
+cd work-home-dispatch
+npm ci
+npm run build
+../lylo-autoentry/.venv/bin/python run.py
+```
+
+Open [Work to Home](http://127.0.0.1:8767/). Before connecting to live Morpheus, configure `MORPHEUS_PROJECT_ID`, `MORPHEUS_ORGANIZATION_ID`, and `MORPHEUS_SERVICE_PREFIX` in your local environment. Run `../lylo-autoentry/.venv/bin/python run.py --authorize morpheus` to sign in with an authorized account. See [operation notes](work-home-dispatch/README.md).
+
+## Data examples
+
+- [Sample trips](examples/sample_trips.csv) contains fictional records for reference.
+- [Aggregate snapshot](examples/aggregate_snapshot.json) contains counts from one loaded historical window. It describes the trips shown in the workspace, so it is not a full Morpheus booking count.
+
+Operational databases and browser sessions are kept in the internal environment.
+
+## Tests
+
+From the repository root:
+
+```sh
+node --check work-home-dispatch/static/app.js
+PYTHONPATH=work-home-dispatch:lylo-autoentry lylo-autoentry/.venv/bin/python -m unittest discover -s work-home-dispatch/tests -q
+```
