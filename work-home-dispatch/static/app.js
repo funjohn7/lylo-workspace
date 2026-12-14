@@ -1,5 +1,9 @@
 "use strict";
 const words = {
+  connectLocal:["连接本机工作台","Connect local workspace"],
+  connectPublic:["授权 GitHub 网页连接","Authorize GitHub page"],
+  pagesOffline:["完整版页面。先连接同一台电脑上运行的 Work to Home 后台。","Full interface. Connect to Work to Home running on this computer."],
+  pagesApprove:["只在你确认要从 GitHub Pages 使用本机数据时授权。连接有效期为 8 小时。","Authorize access to this computer only if you intend to use the GitHub Pages interface. The connection lasts up to eight hours."],
   lightTheme:["白天模式","Light mode"], darkTheme:["夜晚模式","Dark mode"],
   searchContacts:["搜索司机资料","Search driver details"], noContacts:["没有符合条件的司机资料。","No matching driver records."],
   confirm:["确认草稿","Confirm draft"], confirmed:["草稿已确认，尚未发送","Draft confirmed and ready to send"],
@@ -61,8 +65,7 @@ const words = {
   copied:["已复制该司机全部分段链接","Copied all route links for this driver"], copyError:["剪贴板不可用，请手动复制以下链接。","Clipboard unavailable. Copy the links manually."], close:["关闭","Close"],
   pickup:["接车","Pickup"], drop:["下车顺序","Drop-off sequence"], phone:["司机 WhatsApp 号码","Driver’s WhatsApp number"],
   recipient:["WhatsApp 收件号码","WhatsApp recipient"],
-  modifyRecipient:["修改","Modify"], cancelRecipientEdit:["取消","Cancel"],
-  saveRecipientHelp:["保存后会更新司机资料库。","Saving updates the driver directory."],
+  saveRecipientHelp:["确认草稿时会把新号码保存到司机资料库。","Confirming the draft saves the new number to the driver directory."],
   savePhone:["保存号码","Save number"], phoneSaved:["司机号码已保存。","Driver number saved."],
   historicalPhoneHelp:["历史行程仍可保存号码。","You can still save the driver’s number for a past trip."],
   recipientSaved:["新号码已保存，草稿已确认。","New number saved. Draft confirmed."],
@@ -74,7 +77,10 @@ const words = {
   unknown:["发送结果待核对，请查看 WhatsApp。","Send result unconfirmed. Check WhatsApp."],
   conflict:["预计无法赶上下次接车，需先调整安排。","Estimated to miss the next pickup. Adjust the schedule before sending."],
   unverified:["多批接车之间的行驶时间尚未核验。","Travel time between pickup batches is unverified."],
-  expired:["该时段已结束。","This time window has ended."], routeError:["Google 路线计算失败，请检查地址或 Routes 配置。","Google route calculation failed. Check the address or Routes configuration."],
+  expired:["历史路线仅供参考。","Past route for reference."],
+  historicalSelected:["比较所选司机在历史时段的行程。","Compare selected drivers’ trips in this past window."],
+  historicalAll:["比较历史时段内所有司机的行程。","Compare all drivers’ trips in this past window."],
+  confirmBeforeSend:["请先确认草稿。","Confirm the draft first."], routeError:["Google 路线计算失败，请检查地址或 Routes 配置。","Google route calculation failed. Check the address or Routes configuration."],
   routeSetup:["道路优化等待 Google Routes 配置。","Google Routes setup is needed for road-time optimization."],
   unknownError:["请求失败，请检查窗口和网络连接。","Request failed. Check the browser and network connection."],
   noPhoneLogin:["WhatsApp 会话需要重新授权","WhatsApp session needs authorization"],
@@ -117,14 +123,50 @@ start.value = local.toISOString().slice(0,16);
 let state = {}, pending = false, selected = new Set(), focus = "", segment = 0, problem = "", feedback = "";
 let pendingPlanReview = null, scheduleReview = [];
 const drafts = new Map();
-const recipientEdits = new Map();
 const roster = () => state.roster || [];
 const locked = () => pending || state.busy;
 const validWindow = () => state.start?.slice(0,16) === start.value;
 const routeAllowed = () => !locked() && validWindow();
+const publicSite = location.origin === "https://funjohn7.github.io";
+const localOrigin = "http://127.0.0.1:8767";
+const pagesUrl = "https://funjohn7.github.io/lylo-workspace/";
+const pairingRequested = !publicSite && new URLSearchParams(location.search).get("connect") === "pages";
+let localToken = "";
+if (publicSite) {
+  const token = new URLSearchParams(location.hash.slice(1)).get("pair");
+  if (token) {
+    sessionStorage.setItem("work-home-pair",token);
+    history.replaceState(null,"",location.pathname + location.search);
+  }
+  localToken = sessionStorage.getItem("work-home-pair") || "";
+}
+const requestHeaders = () => publicSite
+  ? {"X-Work-Home":"1","X-Work-Home-Pair":localToken} : {"X-Work-Home":"1"};
+const apiUrl = path => (publicSite ? localOrigin : "") + "/api/work-home/" + path;
+function pagesControls() {
+  const banner = get("pagesConnection");
+  banner.hidden = !pairingRequested && (!publicSite || Boolean(localToken && !problem));
+  get("connectPages").textContent = say(publicSite ? "connectLocal" : "connectPublic");
+  get("pagesHelp").textContent = say(publicSite ? "pagesOffline" : "pagesApprove");
+}
+get("connectPages").onclick = async ()=>{
+  if (publicSite) {
+    location.assign(localOrigin + "/?connect=pages");
+    return;
+  }
+  try {
+    const {token} = await api("pages-token",{});
+    location.assign(pagesUrl + "#pair=" + encodeURIComponent(token));
+  } catch (error) {
+    problem = error.message;
+    draw();
+  }
+};
+
 let activeMap = null;
 async function api(path, data) {
-  const options = {headers:{"X-Work-Home":"1"},cache:"no-store"};
+  if (publicSite && !localToken) throw new Error(say("pagesOffline"));
+  const options = {headers:requestHeaders(),cache:"no-store"};
   if (data !== undefined) {
     options.method = "POST";
     if (data instanceof FormData) options.body = data;
@@ -133,8 +175,12 @@ async function api(path, data) {
       options.body = JSON.stringify(data);
     }
   }
-  const response = await fetch("/api/work-home/" + path,options);
+  const response = await fetch(apiUrl(path),options);
   const result = await response.json();
+  if (publicSite && response.status === 403) {
+    localToken = "";
+    sessionStorage.removeItem("work-home-pair");
+  }
   if (!response.ok) throw new Error(result.error || say("unknownError"));
   return result;
 }
@@ -147,7 +193,6 @@ async function refresh() {
       focus = next.roster.find(row=>row.trips.length)?.id || "";
       selected.clear();
       drafts.clear();
-      recipientEdits.clear();
       start.value = next.start.slice(0,16);
       segment = 0;
       driverLimit = 60;
@@ -262,8 +307,8 @@ function captureFor(route,index) {
   if (activeMap?.url) URL.revokeObjectURL(activeMap.url);
   const capture = {key};
   activeMap = capture;
-  capture.blob = fetch("/api/work-home/map/" + route.id + "/" + index + "/image",
-    {headers:{"X-Work-Home":"1"}}).then(response=>{
+  capture.blob = fetch(apiUrl("map/" + route.id + "/" + index + "/image"),
+    {headers:requestHeaders()}).then(response=>{
       if (!response.ok) throw new Error(say("captureError"));
       return response.blob();
     });
@@ -494,34 +539,24 @@ function renderRoute() {
   for (const warning of route.warnings) element("p",say(warning === "pickup_conflict" ? "conflict":"unverified"),content,"warning");
   if (row.ambiguous && row.phone_source !== "excel") element("p",say("identity"),content,"warning");
   const sender = element("form","",content,"send-line");
-  const recipient = element("div","",sender,"recipient");
-  const phoneLabel = element("label",say("recipient"),recipient);
-  const phone = element("input","",phoneLabel);
-  const editingPhone = recipientEdits.has(route.id);
+  const recipient = element("label",say("recipient"),sender,"recipient");
+  const phone = element("input","",recipient);
   phone.type = "tel";
   phone.autocomplete = "off";
   phone.required = true;
   phone.disabled = locked();
-  phone.readOnly = !editingPhone;
   phone.maxLength = 40;
   phone.placeholder = "+65 …";
   const verified = row.phone_source === "excel" ? row.phone : "";
   const candidates = row.phone_candidates || [];
   const draft = drafts.get(route.id) || {
     message:"Hi, this is Lylo Transport Operator. Here is your Work to Home drop-off route for " +
-      state.start.slice(0,10) + " (Singapore time). Please open each section in order.\n\n" +
+      state.start.slice(0,10) + " (Singapore time). " +
+      (exp ? "This is a past route for reference." : "Please open each section in order.") + "\n\n" +
       route.links.map((item,index)=>(index+1)+". "+item.at.slice(11,16)+" SGT — "+item.url).join("\n\n")
   };
-  phone.value = recipientEdits.get(route.id) ?? draft.phone ?? verified;
-  if (!editingPhone) {
-    button(recipient,"modifyRecipient",()=>{
-      recipientEdits.set(route.id,phone.value);
-      renderRoute();
-      const input = get("routeBody").querySelector(".recipient input");
-      input.focus();
-      input.select();
-    },locked() || !validWindow());
-  }
+  phone.value = draft.phone ?? verified;
+  element("small",say(exp ? "historicalPhoneHelp" : "saveRecipientHelp"),recipient);
   if (candidates.length) element("small",say("candidates") + " · " + candidates.join(" / "),recipient,"warning");
   const messageLabel = element("label",say("draftText"),sender,"draft-text");
   const message = element("textarea","",messageLabel);
@@ -531,46 +566,37 @@ function renderRoute() {
   message.disabled = locked();
   if (row.phone_source === "conflict") element("small",say("conflicts"),sender,"warning");
   else if (!verified && !draft.phone) element("small",say("enterRecipient"),sender,"warning");
-  const blocked = !routeAllowed() || exp || editingPhone ||
+  const blocked = !routeAllowed() ||
     ["sent","unknown"].includes(route.send_state) || route.warnings.includes("pickup_conflict");
-  const savePhone = editingPhone ? button(recipient,"savePhone",async()=>{
+  const savePhone = button(sender,"savePhone",async()=>{
     if (!phone.reportValidity()) return;
     const result = await run("recipient",{driver:row.id,plan:route.id,phone:phone.value});
     if (result) {
-      recipientEdits.delete(route.id);
       drafts.set(route.id,{phone:result.phone,message:message.value,phoneSaved:true});
       renderRoute();
     }
-  },locked() || !validWindow() || !phone.value.trim() || phone.value === verified) : null;
-  if (editingPhone) {
-    button(recipient,"cancelRecipientEdit",()=>{
-      recipientEdits.delete(route.id);
-      renderRoute();
-      get("routeBody").querySelector(".recipient button")?.focus();
-    },locked());
-    element("small",say(exp ? "historicalPhoneHelp" : "saveRecipientHelp"),recipient);
-  }
+  },locked() || !validWindow() || !phone.value.trim() || phone.value === verified);
   const confirmDraft = element("button",say("confirm"),sender);
   confirmDraft.type = "submit";
   confirmDraft.disabled = blocked;
   const send = button(sender,"send",async()=>{
-    if (locked() || state.whatsapp_authorizing || !draft.confirmation) return;
+    if (blocked || locked() || state.whatsapp_authorizing) return;
+    if (!draft.confirmation) { feedbackLine.textContent = say("confirmBeforeSend"); return; }
     const token = draft.confirmation;
     draft.confirmation = "";
     await run("send",{driver:row.id,plan:route.id,confirmation:token});
-  },blocked || state.whatsapp_authorizing || !draft.confirmation,"primary");
+  },blocked || state.whatsapp_authorizing,"primary");
   const feedbackLine = element("small",draft.confirmation ? say(draft.saved_phone ? "recipientSaved" : "confirmed")
     : draft.phoneSaved ? say("phoneSaved") : "",sender);
   feedbackLine.setAttribute("role","status");
   function edited() {
     drafts.set(route.id,{message:message.value,phone:phone.value});
     draft.confirmation = "";
-    send.disabled = true;
     feedbackLine.textContent = "";
   }
   message.oninput = edited;
   phone.oninput = ()=>{
-    recipientEdits.set(route.id,phone.value);
+    edited();
     savePhone.disabled = locked() || !validWindow() || !phone.value.trim() || phone.value === verified;
   };
   sender.onsubmit = async event => {
@@ -593,6 +619,7 @@ function drawError() {
   get("error").hidden = !value;
 }
 function drawStatus() {
+  pagesControls();
   get("connection").textContent = say(state.access_ready ? "connected" : "disconnected");
   const active = roster().filter(row=>row.trips.length);
   const loaded = state.version ? active.length+" "+say("matched")+" · "+active.reduce((n,r)=>n+r.trips.length,0)+" "+say("trips")
@@ -618,7 +645,7 @@ function drawStatus() {
     button(contacts,"contactDetails",()=>showContacts(1));
   }
   get("planAll").disabled = !routeAllowed() || !active.length;
-  get("addDropoff").disabled = !routeAllowed() || state.historical || !active.length;
+  get("addDropoff").disabled = !routeAllowed() || !active.length;
   get("planSelected").disabled = !routeAllowed() || !active.some(row=>selected.has(row.id));
   get("planSelected").textContent = say("planSelected") + (selected.size ? " · " + selected.size : "");
   drawError();
@@ -670,7 +697,8 @@ let comparingDropoff = false;
 function renderDropoff() {
   const target = get("dropoffResults");
   target.replaceChildren();
-  get("dropoffScope").textContent = say(selected.size ? "selectedScope" : "allScope");
+  get("dropoffScope").textContent = say(state.historical ? (selected.size ? "historicalSelected" : "historicalAll")
+    : (selected.size ? "selectedScope" : "allScope"));
   get("compareDropoff").disabled = locked() || !validWindow();
   get("dropoffPostal").disabled = get("dropoffDeparture").disabled = get("dropoffDelay").disabled = locked();
   if (!comparingDropoff) return;
@@ -853,6 +881,6 @@ function watchReveal(elements) {
 }
 watchReveal(document.querySelectorAll(".reveal"));
 updateLanguage();
-refresh().then(()=>{
+if (!publicSite || localToken) refresh().then(()=>{
   if (!state.version && !state.busy && !problem) run("load",{start:start.value+":00+08:00"});
 });
