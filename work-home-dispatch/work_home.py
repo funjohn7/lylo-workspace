@@ -656,9 +656,11 @@ def install(app):
         eligible = [r for r in state["roster"] if not body.drivers or r["id"] in body.drivers]
         now = mor.now()
         destination = "Singapore " + body.postal
-        options = list(dropoff.candidates(eligible,state["plans"],state.get("nearby",{}),now,body.departure))
+        historical = datetime.fromisoformat(state["start"]) + timedelta(hours=1) <= now
+        options = list(dropoff.candidates(eligible,state["plans"],state.get("nearby",{}),now,body.departure,
+                                          allow_past=historical))
         if not options:
-            raise ValueError("所选司机没有可插入的未出发行程 / No upcoming run is eligible for this stop")
+            raise ValueError("所选司机没有可插入下车点的行程 / No selected run is eligible for this stop")
 
         async def compare():
             state["dropoff"] = None
@@ -673,7 +675,7 @@ def install(app):
             state["dropoff"] = {"id":token_urlsafe(),"postal":body.postal,"choices":ranked,
                                 "unverified":failures,"source":source,"conflicts":conflicts,
                                 "delay_minutes":body.delay_minutes,
-                                "can_expand":bool(body.drivers)}
+                                "can_expand":bool(body.drivers),"historical":historical}
 
         workspace.morpheus.start(compare)
         workspace.operation = "compare_dropoff"
@@ -692,7 +694,7 @@ def install(app):
         previous = state["plans"].get(body.driver,{})
         if (not chosen or chosen["base_id"] != previous.get("id")
                 or previous.get("send_state") in {"sending","sent","unknown","opened","prepared"}
-                or datetime.fromisoformat(chosen["at"]) <= mor.now()):
+                or (not result.get("historical") and datetime.fromisoformat(chosen["at"]) <= mor.now())):
             raise ValueError("司机或路线状态已变化，请重新比较 / Driver or route changed. Compare again.")
         batches = chosen["batches"]
         links = []
@@ -734,17 +736,17 @@ def install(app):
             raise ValueError("请核对路线和司机号码 / Review the route and driver number")
         if "pickup_conflict" in route["warnings"]:
             raise ValueError("接车时间冲突，请先调整安排 / Resolve the pickup-time conflict first")
-        if datetime.fromisoformat(state["start"]) + timedelta(hours=1) <= mor.now():
-            raise ValueError("此时段已结束 / This time window has ended")
         if route.get("send_state") in {"sent","unknown"}:
             raise ValueError("请先核对 WhatsApp 聊天记录 / Check the WhatsApp chat first")
         return state, route, row
 
     def message_for(state, route):
         lines = [f"{i}. {link['at'][11:16]} SGT — {link['url']}" for i, link in enumerate(route["links"], 1)]
-        return ("Hi, this is Lylo Transport Operator. Here is your Work to Home drop-off route "
-                   + f"for {state['start'][:10]} (Singapore time). Please open each section in order.\n\n"
-                   + "\n\n".join(lines))
+        previous = datetime.fromisoformat(state["start"]) + timedelta(hours=1) <= mor.now()
+        intro = ("Here is the Work to Home drop-off route for reference." if previous
+                 else "Please open each section in order.")
+        return (f"Hi, this is Lylo Transport Operator. Work to Home route for {state['start'][:10]} "
+                f"(Singapore time). {intro}\n\n" + "\n\n".join(lines))
     @app.post("/api/work-home/recipient")
     async def update_recipient(body: RecipientRequest, request: Request):
         workspace = tool(request)
