@@ -2,10 +2,13 @@
 import asyncio
 from collections import OrderedDict
 import re
+import sys
 from time import monotonic
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from playwright.async_api import Error, async_playwright
+
+BROWSER_CHANNEL = "chromium" if sys.platform == "linux" else "chrome"
 
 UNAVAILABLE = "Google Maps 路线截图暂不可用，请重试或打开 Google Maps / Route capture unavailable. Retry or open Google Maps."
 
@@ -73,7 +76,7 @@ async def capture_route(url):
     url = urlunsplit(parsed._replace(query=urlencode(query,doseq=True),fragment=""))
     try:
         async with async_playwright() as playwright:
-            browser = await playwright.chromium.launch(channel="chrome", headless=True, timeout=15000)
+            browser = await playwright.chromium.launch(channel=BROWSER_CHANNEL, headless=True, timeout=15000)
             try:
                 page = await browser.new_page(viewport={"width":1450,"height":720},
                                               locale="en-SG", device_scale_factor=2)
