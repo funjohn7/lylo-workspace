@@ -176,7 +176,7 @@ async function refresh() {
     else if (JSON.stringify(nextCaptures) !== JSON.stringify(currentCaptures)) drawStatus();
     if (newWorkbook && get("contactDialog").open) showContacts(1);
   } catch (error) { problem = error.message; draw(); }
-  timer = setTimeout(refresh,state.busy || state.captures?.pending || state.whatsapp_authorizing ? 1200 : state.shared ? 60000 : 9000);
+  timer = setTimeout(refresh,publicSite ? 2000 : state.busy || state.captures?.pending || state.whatsapp_authorizing ? 1200 : state.shared ? 60000 : 9000);
 }
 async function run(path,data={}) {
   if (locked()) return;
