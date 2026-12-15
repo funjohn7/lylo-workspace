@@ -1,4 +1,4 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import { initializeApp, getApp, getApps } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js';
 
@@ -26,7 +26,9 @@ async function connect() {
   if (!response.ok) throw new Error('Firebase configuration unavailable');
   const config = await response.json();
   const siteKey = config.aiAppCheckSiteKey || '6Lfm-kcuAAAAAJXbiLcimOb2AUAvrJq57bin1stm';
-  const app = initializeApp(config);
+  const app = getApps().length ? getApp() : initializeApp({
+    projectId: config.projectId, apiKey: config.apiKey, authDomain: config.authDomain,
+  });
   initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(siteKey),
     isTokenAutoRefreshEnabled: true,
