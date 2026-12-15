@@ -3,123 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="refresh" content="0; url=https://panhandle-unclasp-donator.ngrok-free.dev/">
   <title>Lylo Work to Home</title>
-  <link rel="icon" href="https://raw.githubusercontent.com/funjohn7/lylo-workspace/366cbd5f30675a4907592ecf6c44866745a2642d/work-home-dispatch/static/lylo-logo.png" type="image/png">
-  <link rel="stylesheet" href="./static/style.css">
-  <script defer src="./static/app.js"></script>
-  <script type="module" src="./static/atmosphere.js"></script>
 </head>
 <body>
-  <header class="top">
-    <a href="./" class="brand"><img class="brand-logo" src="https://raw.githubusercontent.com/funjohn7/lylo-workspace/366cbd5f30675a4907592ecf6c44866745a2642d/work-home-dispatch/static/lylo-logo.png" alt="" width="48" height="48"><b>Work to Home</b></a>
-    <div class="top-actions">
-      <button id="uploadContacts" data-key="upload">上传司机 Excel</button>
-      <button id="importLink" data-key="importLink">从 Excel 链接导入</button>
-      <button id="openContacts" data-key="contactDetails">司机资料表</button>
-      <button id="mapSetup" data-key="mapSetup">地图设置</button>
-      <input id="contactFile" type="file" accept=".xlsx" hidden>
-      <button type="button" class="language" id="theme">夜晚模式</button>
-      <button class="language" id="language">English</button>
-    </div>
-  </header>
   <main>
-    <section id="pagesConnection" class="controls" hidden>
-      <button id="connectPages" type="button"></button>
-      <p id="pagesHelp" class="notice"></p>
-    </section>
-    <section class="hero" aria-labelledby="pageTitle">
-      <div id="atmosphere" aria-hidden="true"></div>
-      <div class="heading"><div><p>Shangri-La Singapore</p><h1 id="pageTitle" data-key="title">司机路线规划</h1></div><span id="connection" class="pill" aria-live="polite"></span></div>
-    </section>
-    <form id="filters" class="controls">
-      <label><span data-key="window">一小时窗口 · 新加坡时间</span><input id="start" required type="datetime-local"></label>
-      <button type="submit" id="load" data-key="load">读取行程</button>
-      <button type="button" id="addDropoff" data-key="addDropoff" disabled>新增下车点</button>
-      <button type="button" id="planSelected" data-key="planSelected" disabled>规划所选司机</button>
-      <button type="button" id="planAll" class="primary" data-key="planAll" disabled>一键规划全部</button>
-    </form>
-    <p class="notice" id="status" role="status"></p>
-    <div id="contactSummary" class="notice"></div>
-    <p class="notice error" id="error" role="alert" hidden></p>
-    <div class="workspace">
-      <section class="roster reveal" aria-labelledby="rosterTitle">
-        <div class="roster-head">
-          <div class="section-head"><h2 id="rosterTitle" data-key="drivers">司机名单</h2><span id="driverCount" class="count"></span></div>
-          <input type="search" id="search" data-placeholder="search" aria-label="Search drivers or plates" placeholder="搜索司机或车牌">
-          <div class="roster-filters">
-            <label><input type="checkbox" id="eligible"><span data-key="activeOnly">有行程</span></label>
-            <label><input type="checkbox" id="selectAll"><span data-key="selectAll">全选司机</span></label>
-          </div>
-        </div>
-        <div id="drivers" class="driver-list"></div>
-      </section>
-      <section class="route reveal" aria-labelledby="routeTitle">
-        <div class="route-head">
-          <div><h2 id="routeTitle"></h2><p id="subtitle"></p><p id="routePhone" class="route-phone" hidden></p></div>
-          <div class="route-actions" id="routeActions"></div>
-        </div>
-        <div id="routeBody"></div>
-      </section>
-    </div>
+    <h1>Lylo Work to Home</h1>
+    <p><a href="https://panhandle-unclasp-donator.ngrok-free.dev/" rel="noreferrer">打开完整版 / Open Work to Home</a></p>
   </main>
-  <dialog id="scheduleDialog" class="modal dropoff-modal" aria-labelledby="scheduleTitle">
-    <h2 id="scheduleTitle" data-key="scheduleConflict">后续行程冲突</h2>
-    <div id="scheduleResults"></div>
-    <button type="button" id="closeSchedule" data-key="close">关闭</button>
-  </dialog>
-  <dialog id="dropoffDialog" class="modal dropoff-modal" aria-labelledby="dropoffTitle">
-    <form id="dropoffForm">
-      <h2 id="dropoffTitle" data-key="addDropoff">新增下车点</h2>
-      <label><span data-key="postal">新加坡邮编</span><input id="dropoffPostal" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-      <label><span data-key="departure">接车日期与时间（可选，SGT）</span><input id="dropoffDeparture" type="datetime-local"></label>
-      <label><span data-key="delayBuffer">预计延误（分钟）</span><input id="dropoffDelay" type="number" value="10" min="0" max="180" step="1" required></label>
-      <p id="dropoffScope" class="notice"></p>
-      <div class="segment-tabs"><button type="submit" id="compareDropoff" class="primary" data-key="compareDropoff">比较司机</button><button type="button" id="closeDropoff" data-key="close">关闭</button></div>
-    </form>
-    <div id="dropoffResults" aria-live="polite"></div>
-  </dialog>
-  <dialog id="contactDialog" class="modal" aria-labelledby="contactTitle">
-    <h2 id="contactTitle" data-key="contactDetails">司机 Excel 资料</h2>
-    <button id="addContact" data-key="addContact">新增司机资料</button>
-    <label class="contact-search"><span data-key="searchContacts">搜索司机资料</span><input id="contactSearch" type="search"></label>
-    <div id="contactRows"></div>
-    <div class="segment-tabs"><button id="previousContacts" data-key="previous">上一页</button><span id="contactPage"></span><button id="nextContacts" data-key="next">下一页</button></div>
-    <form method="dialog"><button data-key="close">关闭</button></form>
-  </dialog>
-  <dialog id="linkDialog" class="modal">
-    <form id="linkForm">
-      <label><span data-key="importLink">从 Excel 链接导入</span><input id="workbookUrl" type="url" required placeholder="https://"></label>
-      <div class="segment-tabs"><button type="submit" class="primary" data-key="importNow">导入</button><button type="button" id="closeLink" data-key="close">关闭</button></div>
-    </form>
-  </dialog>
-  <dialog id="editDialog" class="modal">
-    <form id="editForm">
-      <h2 data-key="contactDetails">司机资料表</h2>
-      <label>Driver ID<input id="editId"></label>
-      <label><span data-key="driverName">司机姓名</span><input id="editName"></label>
-      <label>Number<input id="editPhone" type="tel" required></label>
-      <div class="segment-tabs"><button type="submit" class="primary" data-key="save">保存</button><button type="button" id="closeEdit" data-key="close">关闭</button></div>
-    </form>
-  </dialog>
-  <dialog id="mapSetupDialog" class="modal">
-    <form id="mapSetupForm">
-      <h2 data-key="mapSetup">地图设置</h2>
-      <p><a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener" data-key="googleConsole">打开 Google Cloud 凭据页</a></p>
-      <label>Routes API<input id="routesKey" type="password" autocomplete="off"></label>
-      <div class="segment-tabs"><button type="submit" class="primary" data-key="save">保存</button><button type="button" id="closeMapSetup" data-key="close">关闭</button></div>
-    </form>
-  </dialog>
-  <dialog id="routePreview" class="modal route-preview" aria-labelledby="routePreviewTitle">
-    <div class="route-preview-head">
-      <h2 id="routePreviewTitle" data-key="routePreview">路线截图</h2>
-      <form method="dialog"><button data-key="close" autofocus>关闭</button></form>
-    </div>
-    <img id="routePreviewImage" alt="">
-  </dialog>
-  <dialog id="copyDialog" class="modal" aria-labelledby="copyTitle">
-    <h2 id="copyTitle" data-key="copy">复制 Google Maps 链接</h2>
-    <label><span data-key="copyError">剪贴板不可用，请手动复制以下链接。</span><textarea id="copyText" readonly></textarea></label>
-    <form method="dialog"><button data-key="close">关闭</button></form>
-  </dialog>
 </body>
 </html>
