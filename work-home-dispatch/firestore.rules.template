@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function worker() {
+      return request.auth != null && request.auth.uid == 'WORKER_UID';
+    }
+    function signedIn() { return request.auth != null; }
+    function parent(id) {
+      return get(/databases/$(database)/documents/workHomeRequests/$(id)).data;
+    }
+    match /workHomeSystem/worker {
+      allow read: if signedIn();
+      allow write: if worker();
+    }
+    match /workHomeStates/{owner} {
+      allow read: if signedIn() && request.auth.uid == owner;
+      allow write: if worker();
+    }
+    match /workHomeRequests/{id} {
+      allow read: if worker() || (signedIn() && resource.data.owner == request.auth.uid);
+      allow create: if signedIn() && !worker()
+        && request.resource.data.keys().hasOnly(['owner','state','method','path','contentType','parts','createdAt'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.state == 'uploading'
+        && request.resource.data.method in ['GET','POST']
+        && request.resource.data.path is string && request.resource.data.path.size() <= 1000
+        && request.resource.data.contentType is string && request.resource.data.contentType.size() <= 250
+        && request.resource.data.parts is int && request.resource.data.parts >= 0 && request.resource.data.parts <= 32
+        && request.resource.data.createdAt == request.time;
+      allow update: if worker() || (signedIn() && resource.data.owner == request.auth.uid
+        && resource.data.state == 'uploading' && request.resource.data.state == 'queued'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']));
+      allow delete: if worker() || (signedIn() && resource.data.owner == request.auth.uid
+        && resource.data.state == 'done');
+      match /input/{part} {
+        allow read: if worker() || (signedIn() && parent(id).owner == request.auth.uid);
+        allow create: if signedIn() && parent(id).owner == request.auth.uid
+          && parent(id).state == 'uploading' && part.matches('[0-9]{4}')
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 480000;
+        allow delete: if worker() || (signedIn() && parent(id).owner == request.auth.uid
+          && parent(id).state == 'done');
+      }
+      match /output/{part} {
+        allow read: if worker() || (signedIn() && parent(id).owner == request.auth.uid);
+        allow write: if worker();
+        allow delete: if signedIn() && parent(id).owner == request.auth.uid && parent(id).state == 'done';
+      }
+    }
+  }
+}
