@@ -48,7 +48,7 @@ const words = {
   selectAll:["全选司机","Select all drivers"], selectDriver:["选择司机","Select driver"], connected:["Morpheus 已连接","Morpheus connected"],
   disconnected:["Morpheus 待读取","Morpheus not loaded"], reading:["正在读取行程和司机名单…","Reading trips and drivers…"],
   planning:["正在规划司机路线…","Planning driver routes…"], sending:["正在通过 WhatsApp 发送…","Sending via WhatsApp…"],
-  working:["正在打开授权窗口…","Opening the sign-in window…"], none:["这个时段没有匹配的司机。","No matching drivers in this window."],
+  working:["正在处理，请稍候…","Processing. Please wait…"], none:["这个时段没有匹配的司机。","No matching drivers in this window."],
   noData:["选择一小时窗口以读取行程。","Select a one-hour window to load trips."],
   noDriver:["选择司机查看路线","Select a driver to view the route"], noPlan:["该司机的路线待规划","This driver’s route is ready to plan"],
   noTrips:["该司机在这个时段没有行程。","This driver has no trips in this window."], plan:["规划该司机","Plan this driver"],
