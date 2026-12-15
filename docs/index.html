@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./static/style.css">
   <script type="module" src="./static/cloud-client.js"></script>
   <script type="module" src="./static/atmosphere.js"></script>
+  <script type="module" src="./static/ai.js"></script>
 
 </head>
 <body>
@@ -18,6 +19,7 @@
       <button id="importLink" data-key="importLink">从 Excel 链接导入</button>
       <button id="openContacts" data-key="contactDetails">司机资料表</button>
       <button id="mapSetup" data-key="mapSetup">地图设置</button>
+      <button id="openAI" type="button">AI 助手</button>
       <input id="contactFile" type="file" accept=".xlsx" hidden>
       <button type="button" class="language" id="theme">夜晚模式</button>
       <button class="language" id="language">English</button>
@@ -121,6 +123,18 @@
     <h2 id="copyTitle" data-key="copy">复制 Google Maps 链接</h2>
     <label><span data-key="copyError">剪贴板不可用，请手动复制以下链接。</span><textarea id="copyText" readonly></textarea></label>
     <form method="dialog"><button data-key="close">关闭</button></form>
+  </dialog>
+  <dialog id="aiDialog" class="modal ai-dialog" aria-labelledby="aiTitle">
+    <div class="ai-header"><h2 id="aiTitle">Work to Home AI 助手</h2><button id="aiClose" type="button">关闭</button></div>
+    <p id="aiNotice" class="notice"></p>
+    <label class="ai-context"><input id="aiIncludeData" type="checkbox"><span id="aiIncludeDataLabel"></span></label>
+    <div id="aiExamples" class="ai-examples">
+      <button type="button" data-ai-example data-zh="如何判断新增下车点会不会影响下一单？" data-en="How can I tell whether a new drop-off will delay the next job?"></button>
+      <button type="button" data-ai-example data-zh="如何分析一小时内的司机行程量？" data-en="How should I analyze driver trip volume in an hour?"></button>
+      <button type="button" data-ai-example data-zh="帮我写一条简短的司机路线 WhatsApp 提醒。" data-en="Draft a short WhatsApp route reminder for a driver."></button>
+    </div>
+    <div id="aiMessages" class="ai-messages" role="log" aria-live="polite"></div>
+    <form id="aiForm" class="ai-form"><textarea id="aiQuestion" rows="3" maxlength="4000" required></textarea><button id="aiSend" class="primary" type="submit">发送问题</button></form>
   </dialog>
 </body>
 </html>
