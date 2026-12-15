@@ -169,3 +169,17 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 
 #pagesConnection[hidden]{display:none}
 #pagesConnection .notice{margin:0;align-self:center}
+.ai-dialog{width:min(700px,calc(100vw - 24px));max-height:85dvh}
+.ai-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ai-examples{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.ai-context{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted)}
+.ai-examples button{font-size:12px;white-space:normal;text-align:left}
+.ai-messages{min-height:160px;max-height:45dvh;overflow:auto;display:grid;align-content:start;gap:10px;margin:12px 0}
+.ai-line{padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-line.user{background:var(--soft)}
+.ai-line p{margin-top:4px}
+.ai-form{display:grid;gap:8px}
+.ai-form textarea{width:100%;resize:vertical;border:1px solid var(--control-border);border-radius:8px;background:white;color:var(--ink);padding:10px;font:inherit}
+.ai-form button{justify-self:end}
+.modal.ai-dialog{width:min(700px,calc(100vw - 24px))}
+[data-theme="dark"] .ai-form textarea{background:#213249;color:#f4f8ff}
