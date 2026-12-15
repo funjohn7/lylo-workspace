@@ -22,13 +22,13 @@ function line(role, text) {
 
 async function connect() {
   if (model) return model;
-  const response = await fetch(new URL('cloud-config.json', import.meta.url));
+  const response = await fetch(new URL('cloud-config.json', import.meta.url), { cache: 'no-store' });
   if (!response.ok) throw new Error('Firebase configuration unavailable');
   const config = await response.json();
-  if (!config.aiAppCheckSiteKey) throw new Error(t('AI 还未完成 App Check 配置。', 'AI App Check is not configured yet.'));
+  const siteKey = config.aiAppCheckSiteKey || '6Lfm-kcuAAAAAJXbiLcimOb2AUAvrJq57bin1stm';
   const app = initializeApp(config);
   initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(config.aiAppCheckSiteKey),
+    provider: new ReCaptchaEnterpriseProvider(siteKey),
     isTokenAutoRefreshEnabled: true,
   });
   const ai = getAI(app, { backend: new GoogleAIBackend() });
