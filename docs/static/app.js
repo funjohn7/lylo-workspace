@@ -131,7 +131,7 @@ const localOrigin = "http://127.0.0.1:8767";
 const apiUrl = path => "/api/work-home/" + path;
 const requestHeaders = () => ({"X-Work-Home":"1"});
 function pagesControls() {
-  get("pagesConnection").hidden = !publicSite;
+  get("pagesConnection").hidden = true;
   get("connectPages").textContent = say("connectLocal");
   get("pagesHelp").textContent = say("pagesOffline");
 }
@@ -139,7 +139,6 @@ get("connectPages").onclick = ()=>location.assign(localOrigin + "/");
 
 let activeMap = null;
 async function api(path, data) {
-  if (publicSite) throw new Error(say("pagesOffline"));
   const options = {headers:requestHeaders(),cache:"no-store"};
   if (data !== undefined) {
     options.method = "POST";
@@ -149,7 +148,7 @@ async function api(path, data) {
       options.body = JSON.stringify(data);
     }
   }
-  const response = await fetch(apiUrl(path),options);
+  const response = publicSite ? await window.WorkHomeCloud.request(path,options) : await fetch(apiUrl(path),options);
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || say("unknownError"));
   return result;
@@ -177,7 +176,7 @@ async function refresh() {
     else if (JSON.stringify(nextCaptures) !== JSON.stringify(currentCaptures)) drawStatus();
     if (newWorkbook && get("contactDialog").open) showContacts(1);
   } catch (error) { problem = error.message; draw(); }
-  timer = setTimeout(refresh,state.busy || state.captures?.pending || state.whatsapp_authorizing ? 1200 : 9000);
+  timer = setTimeout(refresh,state.busy || state.captures?.pending || state.whatsapp_authorizing ? 1200 : state.shared ? 60000 : 9000);
 }
 async function run(path,data={}) {
   if (locked()) return;
@@ -277,8 +276,9 @@ function captureFor(route,index) {
   if (activeMap?.url) URL.revokeObjectURL(activeMap.url);
   const capture = {key};
   activeMap = capture;
-  capture.blob = fetch(apiUrl("map/" + route.id + "/" + index + "/image"),
-    {headers:requestHeaders()}).then(response=>{
+  const imagePath = "map/" + route.id + "/" + index + "/image";
+  capture.blob = (publicSite ? window.WorkHomeCloud.request(imagePath) : fetch(apiUrl(imagePath),
+    {headers:requestHeaders()})).then(response=>{
       if (!response.ok) throw new Error(say("captureError"));
       return response.blob();
     });
@@ -860,6 +860,6 @@ function watchReveal(elements) {
 }
 watchReveal(document.querySelectorAll(".reveal"));
 updateLanguage();
-if (!publicSite) refresh().then(()=>{
+refresh().then(()=>{
   if (!state.version && !state.busy && !problem) run("load",{start:start.value+":00+08:00"});
 });
