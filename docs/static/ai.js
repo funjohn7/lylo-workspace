@@ -35,7 +35,7 @@ async function connect() {
     isTokenAutoRefreshEnabled: true,
   });
   const ai = getAI(app, { backend: new GoogleAIBackend() });
-  model = getGenerativeModel(ai, { model: 'gemini-4-hydrogen' });
+  model = getGenerativeModel(ai, { model: 'gemini-3.5-flash-lite' });
   return model;
 }
 
