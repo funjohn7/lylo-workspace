@@ -1,0 +1,99 @@
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js';
+
+const $ = id => document.getElementById(id);
+const zh = () => localStorage.getItem('work-home-lang') !== 'en';
+const t = (cn, en) => zh() ? cn : en;
+let model;
+let busy = false;
+
+function line(role, text) {
+  const row = document.createElement('div');
+  row.className = `ai-line ${role}`;
+  const label = document.createElement('strong');
+  label.textContent = role === 'user' ? t('你', 'You') : 'AI';
+  const body = document.createElement('p');
+  body.textContent = text;
+  row.append(label, body);
+  $('aiMessages').append(row);
+  $('aiMessages').scrollTop = $('aiMessages').scrollHeight;
+}
+
+async function connect() {
+  if (model) return model;
+  const response = await fetch(new URL('cloud-config.json', import.meta.url));
+  if (!response.ok) throw new Error('Firebase configuration unavailable');
+  const config = await response.json();
+  if (!config.aiAppCheckSiteKey) throw new Error(t('AI 还未完成 App Check 配置。', 'AI App Check is not configured yet.'));
+  const app = initializeApp(config);
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(config.aiAppCheckSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  model = getGenerativeModel(ai, { model: 'gemini-4-hydrogen' });
+  return model;
+}
+
+function translate() {
+  $('openAI').textContent = t('AI 助手', 'AI assistant');
+  $('aiTitle').textContent = t('Work to Home AI 助手', 'Work to Home AI assistant');
+  $('aiNotice').textContent = t('问题会发送至 Google Gemini。请勿输入司机电话号码、乘客资料或其他敏感信息。AI 建议须由 Ops 核对后再执行。',
+    'Questions are sent to Google Gemini. Do not enter driver phone numbers, passenger details, or other sensitive data. Ops must review AI suggestions before acting.');
+  $('aiIncludeDataLabel').textContent = t('将当前时段的司机姓名、行程时间和上下车地点一并发送给 Google Gemini（不含电话号码）',
+    'Include driver names, trip times and pickup/drop-off places from the current window in the Google Gemini request (no phone numbers)');
+  $('aiQuestion').placeholder = t('询问路线、行程分析或 WhatsApp 文案…', 'Ask about routes, trip analysis, or WhatsApp wording…');
+  $('aiSend').textContent = t('发送问题', 'Ask AI');
+  $('aiClose').textContent = t('关闭', 'Close');
+  document.querySelectorAll('[data-ai-example]').forEach((button) => {
+    button.textContent = t(button.dataset.zh, button.dataset.en);
+  });
+}
+
+async function ask(event) {
+  event.preventDefault();
+  const question = $('aiQuestion').value.trim();
+  if (!question || busy) return;
+  busy = true;
+  $('aiSend').disabled = true;
+  $('aiQuestion').value = '';
+  line('user', question);
+  const progress = t('思考中…', 'Thinking…');
+  line('assistant', progress);
+  const answer = $('aiMessages').lastElementChild.querySelector('p');
+  try {
+    const aiModel = await connect();
+    const instruction = 'You are an assistant for Lylo Work to Home transport operations in Singapore. Answer in the language of the user. Help explain route planning tradeoffs, analyze information supplied in the question, and draft concise WhatsApp messages. You only know the question and any snapshot explicitly included below. You cannot query live Morpheus data or perform operational actions. Do not invent trip facts. State when more data is needed. Keep recommendations reviewable by Ops.\n\nUser question:\n';
+    let context = '';
+    if ($('aiIncludeData').checked) {
+      const response = location.origin === 'https://funjohn7.github.io'
+        ? await window.WorkHomeCloud.request('status') : await fetch('/api/work-home/status');
+      if (!response.ok) throw new Error(t('读取当前时段失败', 'Could not read the current window'));
+      const state = await response.json();
+      const rows = (state.roster || []).filter(row => row.trips?.length).slice(0, 30).map(row => ({
+        driver: row.name, trips: row.trips.slice(0, 10).map(trip => ({
+          pickupTime: trip.at, dropoffTime: trip.drop_at, pickup: trip.pickup, dropoff: trip.dropoff,
+        })),
+      }));
+      context = '\n\nCurrent Work to Home window (user explicitly included this data; no phone numbers):\n' +
+        JSON.stringify({start: state.start, drivers: rows}) + '\n';
+    }
+    const result = await aiModel.generateContent(instruction + question + context);
+    answer.textContent = result.response.text() || t('模型没有返回文字。', 'The model returned no text.');
+  } catch (error) {
+    answer.textContent = t('AI 暂时不可用：', 'AI unavailable: ') + (error?.message || String(error));
+  } finally {
+    busy = false;
+    $('aiSend').disabled = false;
+  }
+}
+
+$('openAI').addEventListener('click', () => { translate(); $('aiDialog').showModal(); });
+$('aiClose').addEventListener('click', () => $('aiDialog').close());
+$('aiForm').addEventListener('submit', ask);
+document.querySelectorAll('[data-ai-example]').forEach((button) => {
+  button.addEventListener('click', () => { $('aiQuestion').value = t(button.dataset.zh, button.dataset.en); $('aiQuestion').focus(); });
+});
+new MutationObserver(translate).observe($('language'), { childList: true });
+translate();
