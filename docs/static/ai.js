@@ -26,9 +26,10 @@ async function connect() {
   if (!response.ok) throw new Error('Firebase configuration unavailable');
   const config = await response.json();
   const siteKey = config.aiAppCheckSiteKey || '6Lfm-kcuAAAAAJXbiLcimOb2AUAvrJq57bin1stm';
-  const app = getApps().length ? getApp() : initializeApp({
+  const app = getApps().some(item => item.name === 'work-home-ai') ? getApp('work-home-ai') : initializeApp({
     projectId: config.projectId, apiKey: config.apiKey, authDomain: config.authDomain,
-  });
+    appId: '1:1038118723017:web:7003ebcd75cdb3a5241c18',
+  }, 'work-home-ai');
   initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(siteKey),
     isTokenAutoRefreshEnabled: true,
