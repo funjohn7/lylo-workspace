@@ -8,6 +8,14 @@
   <link rel="stylesheet" href="./static/style.css">
   <script defer src="./static/public-view.js"></script>
   <script type="module" src="./static/atmosphere.js"></script>
+<script>
+{
+  const invite = new URLSearchParams(location.hash.slice(1)).get("access");
+  if (invite && /^[A-Za-z0-9_-]{1,48}:[A-Za-z0-9_-]{32,96}$/.test(invite)) {
+    location.replace("https://panhandle-unclasp-donator.ngrok-free.dev/join#access=" + encodeURIComponent(invite));
+  }
+}
+</script>
 </head>
 <body>
   <header class="top">
