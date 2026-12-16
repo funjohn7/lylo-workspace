@@ -4,22 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lylo Work to Home</title>
-  <link rel="icon" href="https://raw.githubusercontent.com/funjohn7/lylo-workspace/366cbd5f30675a4907592ecf6c44866745a2642d/work-home-dispatch/static/lylo-logo.png" type="image/png">
-  <link rel="stylesheet" href="./static/style.css?v=7">
-  <script type="module" src="./static/cloud-client.js"></script>
-  <script type="module" src="./static/atmosphere.js"></script>
-  <script type="module" src="./static/ai.js?v=7"></script>
+  <link rel="icon" href="/static/lylo-logo.png" type="image/png">
+  <link rel="stylesheet" href="./static/style.css?v=8">
+  <script defer src="/static/app.js"></script>
+  <script type="module" src="/static/atmosphere.js"></script>
+  <script type="module" src="./static/ai.js?v=8"></script>
 
 </head>
 <body>
   <header class="top">
-    <a href="./" class="brand"><img class="brand-logo" src="https://raw.githubusercontent.com/funjohn7/lylo-workspace/366cbd5f30675a4907592ecf6c44866745a2642d/work-home-dispatch/static/lylo-logo.png" alt="" width="48" height="48"><b>Work to Home</b></a>
+    <a href="/" class="brand"><img class="brand-logo" src="/static/lylo-logo.png" alt="" width="48" height="48"><b>Work to Home</b></a>
     <div class="top-actions">
       <button id="uploadContacts" data-key="upload">上传司机 Excel</button>
       <button id="importLink" data-key="importLink">从 Excel 链接导入</button>
       <button id="openContacts" data-key="contactDetails">司机资料表</button>
       <button id="mapSetup" data-key="mapSetup">地图设置</button>
-      <button id="openAI" type="button">AI 助手</button>
       <input id="contactFile" type="file" accept=".xlsx" hidden>
       <button type="button" class="language" id="theme">夜晚模式</button>
       <button class="language" id="language">English</button>
@@ -27,7 +26,7 @@
   </header>
   <main>
     <section id="pagesConnection" class="controls" hidden>
-      <a id="connectPages" class="link-button" href="./"></a>
+      <button id="connectPages" type="button"></button>
       <p id="pagesHelp" class="notice"></p>
     </section>
     <section class="hero" aria-labelledby="pageTitle">
@@ -124,6 +123,7 @@
     <label><span data-key="copyError">剪贴板不可用，请手动复制以下链接。</span><textarea id="copyText" readonly></textarea></label>
     <form method="dialog"><button data-key="close">关闭</button></form>
   </dialog>
+  <button id="openAI" class="ai-orb-button" type="button" aria-controls="aiDialog" aria-expanded="false" aria-label="打开 AI 助手" title="AI 助手"><span aria-hidden="true">✦</span></button>
   <dialog id="aiDialog" class="modal ai-dialog" aria-labelledby="aiTitle" aria-modal="false">
     <div class="ai-header"><div class="ai-brand"><span class="ai-spark" aria-hidden="true">✦</span><div><h2 id="aiTitle">Work to Home AI</h2><p id="aiSubtitle"></p></div></div><button id="aiClose" type="button" aria-label="Close">×</button></div>
     <div id="aiScroll" class="ai-scroll">
