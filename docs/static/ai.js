@@ -46,7 +46,8 @@ async function connect() {
 }
 
 function translate() {
-  $('openAI').textContent = t('AI 助手', 'AI assistant');
+  $('openAI').setAttribute('aria-label', t('打开 AI 助手', 'Open AI assistant'));
+  $('openAI').title = t('AI 助手 · 拖动以移动', 'AI assistant · drag to move');
   $('aiTitle').textContent = 'Work to Home AI';
   $('aiSubtitle').textContent = t('你的运营助手', 'Your operations assistant');
   $('aiWelcomeTitle').textContent = t('今天想处理什么？', 'What can I help with?');
@@ -106,17 +107,78 @@ async function ask(event) {
   }
 }
 
-$('openAI').addEventListener('click', () => {
+const orb = $('openAI');
+const orbPositionKey = 'work-home-ai-orb-position';
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+let orbPosition;
+try { orbPosition = JSON.parse(localStorage.getItem(orbPositionKey)); } catch { /* Use the default position. */ }
+
+function placeOrb(x = window.innerWidth - 80, y = window.innerHeight - 80) {
+  const size = orb.getBoundingClientRect().width || 58;
+  orbPosition = { x: clamp(x, 8, Math.max(8, window.innerWidth - size - 8)), y: clamp(y, 8, Math.max(8, window.innerHeight - size - 8)) };
+  orb.style.left = `${orbPosition.x}px`;
+  orb.style.top = `${orbPosition.y}px`;
+  if ($('aiDialog').open) placeChat();
+}
+
+function placeChat() {
+  const dialog = $('aiDialog');
+  const width = dialog.offsetWidth;
+  const height = dialog.offsetHeight;
+  const size = orb.offsetWidth;
+  const gap = 12;
+  const rightSpace = window.innerWidth - orbPosition.x - size;
+  const left = rightSpace >= width + gap ? orbPosition.x + size + gap
+    : orbPosition.x >= width + gap ? orbPosition.x - width - gap
+    : clamp(orbPosition.x, 8, Math.max(8, window.innerWidth - width - 8));
+  const top = clamp(orbPosition.y + size - height, 8, Math.max(8, window.innerHeight - height - 8));
+  dialog.style.left = `${left}px`;
+  dialog.style.top = `${top}px`;
+  dialog.style.right = 'auto';
+  dialog.style.bottom = 'auto';
+}
+
+let dragging = null;
+let suppressClick = false;
+orb.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  dragging = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: orbPosition.x, y: orbPosition.y, moved: false };
+  orb.setPointerCapture(event.pointerId);
+});
+orb.addEventListener('pointermove', event => {
+  if (!dragging || dragging.id !== event.pointerId) return;
+  const dx = event.clientX - dragging.startX;
+  const dy = event.clientY - dragging.startY;
+  if (Math.hypot(dx, dy) > 5) dragging.moved = true;
+  if (dragging.moved) placeOrb(dragging.x + dx, dragging.y + dy);
+});
+orb.addEventListener('pointerup', event => {
+  if (!dragging || dragging.id !== event.pointerId) return;
+  if (dragging.moved) {
+    localStorage.setItem(orbPositionKey, JSON.stringify(orbPosition));
+    suppressClick = true;
+  }
+  dragging = null;
+});
+orb.addEventListener('pointercancel', () => { dragging = null; });
+window.addEventListener('resize', () => placeOrb(orbPosition.x, orbPosition.y));
+placeOrb(orbPosition?.x, orbPosition?.y);
+
+orb.addEventListener('click', () => {
+  if (suppressClick) { suppressClick = false; return; }
   translate();
   const dialog = $('aiDialog');
   if (dialog.open) {
     dialog.close();
   } else {
     dialog.show();
+    placeChat();
     $('aiQuestion').focus();
   }
 });
 $('aiClose').addEventListener('click', () => $('aiDialog').close());
+$('aiDialog').addEventListener('close', () => orb.setAttribute('aria-expanded', 'false'));
+$('aiDialog').addEventListener('toggle', () => orb.setAttribute('aria-expanded', String($('aiDialog').open)));
 $('aiForm').addEventListener('submit', ask);
 document.querySelectorAll('[data-ai-example]').forEach((button) => {
   button.addEventListener('click', () => { $('aiQuestion').value = t(button.dataset.zh, button.dataset.en); $('aiQuestion').focus(); });
