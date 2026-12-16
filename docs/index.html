@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./static/style.css">
   <script type="module" src="./static/cloud-client.js"></script>
   <script type="module" src="./static/atmosphere.js"></script>
-  <script type="module" src="./static/ai.js?v=5"></script>
+  <script type="module" src="./static/ai.js?v=6"></script>
 
 </head>
 <body>
@@ -125,16 +125,22 @@
     <form method="dialog"><button data-key="close">关闭</button></form>
   </dialog>
   <dialog id="aiDialog" class="modal ai-dialog" aria-labelledby="aiTitle">
-    <div class="ai-header"><h2 id="aiTitle">Work to Home AI 助手</h2><button id="aiClose" type="button">关闭</button></div>
-    <p id="aiNotice" class="notice"></p>
-    <label class="ai-context"><input id="aiIncludeData" type="checkbox"><span id="aiIncludeDataLabel"></span></label>
-    <div id="aiExamples" class="ai-examples">
-      <button type="button" data-ai-example data-zh="如何判断新增下车点会不会影响下一单？" data-en="How can I tell whether a new drop-off will delay the next job?"></button>
-      <button type="button" data-ai-example data-zh="如何分析一小时内的司机行程量？" data-en="How should I analyze driver trip volume in an hour?"></button>
-      <button type="button" data-ai-example data-zh="帮我写一条简短的司机路线 WhatsApp 提醒。" data-en="Draft a short WhatsApp route reminder for a driver."></button>
+    <div class="ai-header"><div class="ai-brand"><span class="ai-spark" aria-hidden="true">✦</span><div><h2 id="aiTitle">Work to Home AI</h2><p id="aiSubtitle"></p></div></div><button id="aiClose" type="button" aria-label="Close">×</button></div>
+    <div id="aiScroll" class="ai-scroll">
+      <div class="ai-welcome"><div class="ai-welcome-icon" aria-hidden="true">✦</div><h3 id="aiWelcomeTitle"></h3><p id="aiWelcomeText"></p></div>
+      <div id="aiExamples" class="ai-examples">
+        <button type="button" data-ai-example data-zh="新增下车点会影响下一单吗？" data-en="Will a new drop-off delay the next job?"></button>
+        <button type="button" data-ai-example data-zh="分析这一小时的行程量" data-en="Analyze trips in this hour"></button>
+        <button type="button" data-ai-example data-zh="写一条司机 WhatsApp 提醒" data-en="Draft a driver WhatsApp reminder"></button>
+      </div>
+      <div id="aiMessages" class="ai-messages" role="log" aria-live="polite"></div>
     </div>
-    <div id="aiMessages" class="ai-messages" role="log" aria-live="polite"></div>
-    <form id="aiForm" class="ai-form"><textarea id="aiQuestion" rows="3" maxlength="4000" required></textarea><button id="aiSend" class="primary" type="submit">发送问题</button></form>
+    <div class="ai-bottom">
+      <p id="aiPublicHelp" class="ai-public-help" hidden><a id="aiPublicLink" href="https://funjohn7.github.io/lylo-workspace/" target="_blank" rel="noopener"></a></p>
+      <label class="ai-context"><input id="aiIncludeData" type="checkbox"><span id="aiIncludeDataLabel"></span></label>
+      <form id="aiForm" class="ai-form"><textarea id="aiQuestion" rows="2" maxlength="4000" required></textarea><button id="aiSend" class="primary" type="submit" aria-label="Send">↑</button></form>
+      <p id="aiNotice" class="ai-notice"></p>
+    </div>
   </dialog>
 </body>
 </html>
