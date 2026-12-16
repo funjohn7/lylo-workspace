@@ -256,10 +256,11 @@ async function run(path,data={}) {
   return result;
 }
 async function plan(ids) {
+  const version = state.version;
   const current = new Map(ids.map(id=>[id,state.plans?.[id]?.id]));
-  const accepted = await run("plan",{version:state.version,drivers:ids,delay_minutes:0});
+  const accepted = await run("plan",{version,drivers:ids,delay_minutes:0});
   if (accepted) {
-    pendingPlanReview = current;
+    pendingPlanReview = {version,previousPlans:current};
     reviewPlannedRuns();
   }
 }
@@ -803,10 +804,9 @@ function drawStatus() {
   drawError();
 }
 const poolDialog = element("dialog","",document.body,"modal");
-let lastPoolVersion = "", lastPoolRecommendation = "", waitingForPool = false;
-function showPoolRecommendation() {
-  const options = state.pool_recommendations || [];
-  if (!options.length || !routeAllowed() || poolDialog.open) return;
+let pendingPoolReview = null, waitingForPool = false;
+function showPoolRecommendation(options = state.pool_recommendations || []) {
+  if (!options.length || !routeAllowed() || document.querySelector("dialog[open]")) return;
   poolDialog.replaceChildren();
   element("h2",say("poolTitle"),poolDialog);
   const selector = element("select","",poolDialog);
@@ -844,7 +844,6 @@ function showPoolRecommendation() {
   selector.onchange = showChoice;
   seats.oninput = ()=>{ confirm.disabled = !seats.value || !seats.validity.valid; };
   showChoice();
-  lastPoolRecommendation = options[0].id;
   poolDialog.showModal();
 }
 
@@ -857,19 +856,27 @@ function draw() {
   renderRoster();
   renderRoute();
   get("poolReview")?.remove();
-  const options = state.pool_recommendations || [];
-  if (state.version !== lastPoolVersion) {
-    lastPoolVersion = state.version;
-    lastPoolRecommendation = "";
-  }
-  if (options.length && routeAllowed()) {
-    const review = button(get("planAll").parentElement,"poolReview",showPoolRecommendation);
+  if (state.pool_recommendations?.length && routeAllowed()) {
+    const review = button(get("planAll").parentElement,"poolReview",()=>showPoolRecommendation());
     review.id = "poolReview";
-    if (!lastPoolRecommendation && !document.querySelector("dialog[open]")) showPoolRecommendation();
   }
   if (get("dropoffDialog").open) renderDropoff();
   reviewPlannedRuns();
   if (get("scheduleDialog").open) renderScheduleReview();
+  reviewPoolingAfterPlan();
+}
+function reviewPoolingAfterPlan() {
+  if (!pendingPoolReview) return;
+  const {version,drivers} = pendingPoolReview;
+  if (version !== state.version || !validWindow()) {
+    pendingPoolReview = null;
+    return;
+  }
+  if (!routeAllowed() || document.querySelector("dialog[open]")) return;
+  pendingPoolReview = null;
+  const options = (state.pool_recommendations || []).filter(item=>
+    drivers.has(item.source) || drivers.has(item.target));
+  showPoolRecommendation(options);
 }
 function renderScheduleEvents(target, events, insertion=false) {
   const list = element("ul","",target);
@@ -891,21 +898,29 @@ function renderScheduleReview() {
 }
 function reviewPlannedRuns() {
   if (!pendingPlanReview || locked()) return;
+  const {version,previousPlans} = pendingPlanReview;
+  pendingPlanReview = null;
+  if (version !== state.version || !validWindow()) return;
+  const plannedDrivers = new Set();
   scheduleReview = [];
-  for (const [id,prevId] of pendingPlanReview) {
+  for (const [id,prevId] of previousPlans) {
     const route = state.plans?.[id];
     if (!route || route.id === prevId) continue;
+    plannedDrivers.add(id);
     const name = roster().find(row=>row.id===id)?.name;
     for (const event of route.schedule_conflicts || []) {
       scheduleReview.push({...event,name,scheduleOnly:route.method === "schedule"});
     }
   }
-  pendingPlanReview = null;
-  if (!scheduleReview.length) return;
-  renderScheduleReview();
-  if (!get("scheduleDialog").open) get("scheduleDialog").showModal();
+  if (plannedDrivers.size) pendingPoolReview = {version,drivers:plannedDrivers};
+  if (scheduleReview.length) {
+    renderScheduleReview();
+    if (!get("scheduleDialog").open) get("scheduleDialog").showModal();
+  }
+  reviewPoolingAfterPlan();
 }
 get("closeSchedule").onclick = ()=>get("scheduleDialog").close();
+get("scheduleDialog").addEventListener("close",reviewPoolingAfterPlan);
 let comparingDropoff = false;
 function renderDropoff() {
   const target = get("dropoffResults");
