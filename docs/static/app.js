@@ -5,6 +5,9 @@ const words = {
   lightTheme:["白天模式","Light mode"], darkTheme:["夜晚模式","Dark mode"],
   searchContacts:["搜索司机资料","Search driver details"], noContacts:["没有符合条件的司机资料。","No matching driver records."],
   confirm:["确认草稿","Confirm draft"], confirmed:["草稿已确认，尚未发送","Draft confirmed and ready to send"],
+  templateFormat:["编辑模板格式","Edit template format"],
+  templateFields:["保留方括号内的字段名，套用时会自动填入行程资料。","Keep the field names in brackets to insert trip details."],
+  checkTemplateFields:["请填写草稿中剩余的方括号字段。","Fill in the remaining bracketed fields in the draft."],
   templates:["消息模板","Message templates"], templateName:["模板名称","Template name"],
   applyTemplate:["套用到草稿","Apply to draft"], saveTemplate:["保存模板修改","Save template changes"],
   newTemplate:["另存为新模板","Save as new template"], templateSaved:["模板已保存到当前浏览器。","Template saved in this browser."],
@@ -129,8 +132,22 @@ let state = {}, pending = false, selected = new Set(), focus = "", segment = 0, 
 let pendingPlanReview = null, scheduleReview = [];
 const drafts = new Map();
 const templateStorageKey = "work-home-message-templates-v1";
+const slsFormat = "[Time] SLS OB Manual\n\nName: [Passenger name]\nHP: [Passenger phone]\nDrop-Off: [Postal code]\n\nTotal: [Pax] Pax";
+const tripFields = /\[(Time|Passenger name|Passenger phone|Postal code|Pax)\]/g;
+function fillTripTemplate(template, driver, link) {
+  if (template.id !== "sls-manual") return template.message;
+  const trips = driver.trips.filter(trip=>trip.at === link.at &&
+    trip.pickup === (link.pickup || link.stops[0]) && link.stops.slice(1).includes(trip.dropoff));
+  const [hour,minute] = link.at.slice(11,16).split(":").map(Number);
+  const time = (hour % 12 || 12) + String(minute).padStart(2,"0") + (hour < 12 ? "am" : "pm");
+  return (trips.length ? trips : [{}]).map(({passenger = {}})=>{
+    const fields = {"Time":time,"Passenger name":passenger.name,"Passenger phone":passenger.phone,
+      "Postal code":passenger.postal,"Pax":passenger.count};
+    return template.message.replace(tripFields,(token,field)=>fields[field] || token);
+  }).join("\n\n");
+}
 const defaultTemplates = [
-  {id:"sls-manual",name:"SLS OB Manual",message:"1245am SLS OB Manual\n\nName: [Passenger name]\nHP: [Passenger phone]\nDrop-Off: [Postal code]\n\nTotal: 1 Pax"},
+  {id:"sls-manual",name:"SLS OB Manual",message:slsFormat},
   {id:"manual-dropoff",name:"Manual Drop-Off",message:"[Time] [Pickup] OB Manual\n\nName: [Passenger name]\nHP: [Passenger phone]\nDrop-Off: [Postal code]\n\nTotal: [Pax] Pax"},
   {id:"route-notice",name:"Route Notice",message:"Hi, this is Lylo Transport Operator.\n\nYour pick up time is [Time].\nPick-Up: [Pickup]\nDrop-Off: [Drop-off]\nGoogle Maps: [Route link]"}
 ];
@@ -140,6 +157,13 @@ try {
   messageTemplates = Array.isArray(saved) && saved.length && saved.every(item=>
     typeof item.id === "string" && typeof item.name === "string" && typeof item.message === "string")
     ? saved : defaultTemplates.map(item=>({...item}));
+  messageTemplates = messageTemplates.map(item=>{
+    if (item.id !== "sls-manual" || item.message.startsWith("[Time]")) return item;
+    const message = item.message.replace(/^\d{3,4}(?:am|pm)(?= SLS OB Manual)/i,"[Time]")
+      .replace(/^Name:.*$/m,"Name: [Passenger name]").replace(/^HP:.*$/m,"HP: [Passenger phone]")
+      .replace(/^Drop-Off:.*$/m,"Drop-Off: [Postal code]").replace(/^Total:.*$/m,"Total: [Pax] Pax");
+    return {...item,message};
+  });
 } catch { messageTemplates = defaultTemplates.map(item=>({...item})); }
 
 const roster = () => state.roster || [];
@@ -546,10 +570,11 @@ function renderRoute() {
   const verified = row.phone_source === "excel" ? row.phone : "";
   const candidates = row.phone_candidates || [];
   const defaultTemplate = messageTemplates.find(item=>item.id === "sls-manual") || messageTemplates[0];
-  const draft = drafts.get(route.id) || {
-    message:defaultTemplate.message, templateId:defaultTemplate.id, templateName:defaultTemplate.name
+  const draftKey = route.id + ":" + segment;
+  const draft = drafts.get(draftKey) || {
+    message:fillTripTemplate(defaultTemplate,row,link), templateId:defaultTemplate.id, templateName:defaultTemplate.name
   };
-  drafts.set(route.id,draft);
+  drafts.set(draftKey,draft);
   phone.value = draft.phone ?? verified;
   element("small",say(exp ? "historicalPhoneHelp" : "saveRecipientHelp"),recipient);
   if (candidates.length) element("small",say("candidates") + " · " + candidates.join(" / "),recipient,"warning");
@@ -572,31 +597,45 @@ function renderRoute() {
   templateName.value = draft.templateName ?? messageTemplates.find(item=>item.id === templateSelect.value)?.name ?? "";
   templateName.oninput = ()=>{
     draft.templateName = templateName.value;
-    drafts.set(route.id,{...draft});
+    drafts.set(draftKey,{...draft});
   };
+  const formatDetails = element("details","",templates);
+  element("summary",say("templateFormat"),formatDetails);
+  const formatLabel = element("label",say("templateFields"),formatDetails,"draft-text");
+  const templateFormat = element("textarea","",formatLabel);
+  templateFormat.rows = 6;
+  templateFormat.disabled = locked();
+  function updateTemplateFormat() {
+    const current = messageTemplates.find(item=>item.id === templateSelect.value);
+    formatDetails.hidden = current?.id !== "sls-manual";
+    templateFormat.value = formatDetails.hidden ? "" : current.message;
+  }
+  updateTemplateFormat();
   templateSelect.onchange = ()=>{
     const chosen = messageTemplates.find(item=>item.id === templateSelect.value);
     if (!chosen) return;
     draft.templateId = chosen.id;
     draft.templateName = chosen.name;
     templateName.value = chosen.name;
-    message.value = chosen.message;
+    updateTemplateFormat();
+    message.value = fillTripTemplate(chosen,row,link);
     edited();
   };
   button(templateControls,"applyTemplate",()=>{
     const chosen = messageTemplates.find(item=>item.id === templateSelect.value);
     if (!chosen) return;
-    message.value = chosen.message;
+    message.value = fillTripTemplate(chosen,row,link);
     edited();
   },locked());
   function saveMessageTemplate(asNew) {
     const name = templateName.value.trim();
     if (!name) { templateName.focus(); return; }
-    if (!message.value.trim()) { message.focus(); return; }
     const current = messageTemplates.find(item=>item.id === templateSelect.value);
     if (!asNew && !current) { templateSelect.focus(); return; }
     const id = asNew ? crypto.randomUUID() : current.id;
-    const item = {id,name,message:message.value};
+    const content = current?.id === "sls-manual" && !asNew ? templateFormat.value : message.value;
+    if (!content.trim()) { (asNew || formatDetails.hidden ? message : templateFormat).focus(); return; }
+    const item = {id,name,message:content};
     const next = asNew ? [...messageTemplates,item] : messageTemplates.map(value=>value.id === id ? item : value);
     try {
       localStorage.setItem(templateStorageKey,JSON.stringify(next));
@@ -608,7 +647,12 @@ function renderRoute() {
       templateSelect.value = id;
       draft.templateId = id;
       draft.templateName = name;
-      drafts.set(route.id,{...draft});
+      if (item.id === "sls-manual") {
+        message.value = fillTripTemplate(item,row,link);
+        edited();
+      }
+      updateTemplateFormat();
+      drafts.set(draftKey,{...draft});
       feedbackLine.textContent = say("templateSaved");
     } catch { feedbackLine.textContent = say("templateFailed"); }
   }
@@ -628,7 +672,7 @@ function renderRoute() {
     if (!phone.reportValidity()) return;
     const result = await run("recipient",{driver:row.id,plan:route.id,phone:phone.value});
     if (result) {
-      drafts.set(route.id,{...draft,phone:result.phone,message:message.value,phoneSaved:true,confirmation:"",whatsappUrl:""});
+      drafts.set(draftKey,{...draft,phone:result.phone,message:message.value,phoneSaved:true,confirmation:"",whatsappUrl:""});
       renderRoute();
     }
   },locked() || !validWindow() || !phone.value.trim() || phone.value === verified);
@@ -650,7 +694,7 @@ function renderRoute() {
     if (result?.whatsapp_url?.startsWith("https://web.whatsapp.com/send?")) {
       if (tab) { tab.location.href = result.whatsapp_url; tab.focus(); }
       else window.location.assign(result.whatsapp_url);
-      drafts.set(route.id,{...draft,confirmation:"",whatsappUrl:result.whatsapp_url});
+      drafts.set(draftKey,{...draft,confirmation:"",whatsappUrl:result.whatsapp_url});
       renderRoute();
     } else if (tab && tab.location.href === "about:blank") tab.close();
   },blocked || state.whatsapp_authorizing,"primary");
@@ -668,7 +712,7 @@ function renderRoute() {
     draft.phone = phone.value;
     draft.confirmation = "";
     draft.whatsappUrl = "";
-    drafts.set(route.id,{...draft});
+    drafts.set(draftKey,{...draft});
     sender.querySelector("a.link-button")?.remove();
     feedbackLine.textContent = say("confirmBeforeSend");
   }
@@ -680,8 +724,13 @@ function renderRoute() {
   sender.onsubmit = async event => {
     event.preventDefault();
     if (blocked) return;
+    if (draft.templateId === "sls-manual" && [...message.value.matchAll(tripFields)].length) {
+      feedbackLine.textContent = say("checkTemplateFields");
+      message.focus();
+      return;
+    }
     const reviewed = await run("confirm",{driver:row.id,plan:route.id,phone:phone.value,message:message.value});
-    if (reviewed) { drafts.set(route.id,{...draft,...reviewed}); renderRoute(); }
+    if (reviewed) { drafts.set(draftKey,{...draft,...reviewed}); renderRoute(); }
   };
   if (route.send_state) {
     const needsWhatsAppLogin = route.send_state === "failed" &&
