@@ -87,6 +87,6 @@ async function request(path, options={}) {
 window.WorkHomeCloud = {request};
 if (location.origin === "https://funjohn7.github.io") {
   const script = document.createElement("script");
-  script.src = new URL("app.js?v=firebase-1", import.meta.url);
+  script.src = new URL("app.js?v=whatsapp-templates-4", import.meta.url);
   document.head.append(script);
 }

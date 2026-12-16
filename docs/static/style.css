@@ -241,3 +241,7 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 
 #pagesConnection[hidden]{display:none}
 #pagesConnection .notice{margin:0;align-self:center}
+
+.message-templates{width:100%;min-width:0;margin:10px 0;padding:12px;border:1px solid var(--edge);border-radius:10px}
+.message-templates .links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.message-templates select{max-width:100%;padding:8px;border:1px solid var(--edge);border-radius:8px;background:var(--surface,#fff);color:var(--ink);font:inherit}

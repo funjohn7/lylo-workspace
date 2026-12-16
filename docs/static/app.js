@@ -5,6 +5,12 @@ const words = {
   lightTheme:["白天模式","Light mode"], darkTheme:["夜晚模式","Dark mode"],
   searchContacts:["搜索司机资料","Search driver details"], noContacts:["没有符合条件的司机资料。","No matching driver records."],
   confirm:["确认草稿","Confirm draft"], confirmed:["草稿已确认，尚未发送","Draft confirmed and ready to send"],
+  templates:["消息模板","Message templates"], templateName:["模板名称","Template name"],
+  applyTemplate:["套用到草稿","Apply to draft"], saveTemplate:["保存模板修改","Save template changes"],
+  newTemplate:["另存为新模板","Save as new template"], templateSaved:["模板已保存到当前浏览器。","Template saved in this browser."],
+  templateFailed:["模板未能保存，请检查浏览器存储设置。","Could not save template. Check browser storage settings."],
+  chooseTemplate:["选择模板","Choose a template"],
+  templateHelp:["选择模板即载入草稿。核对并修改乘客信息后，可保存模板并确认发送。模板保存在当前浏览器。","Selecting a template loads the draft. Check and edit passenger details, save the template, then confirm to send. Templates are stored in this browser."],
   draftText:["WhatsApp 草稿","WhatsApp draft"], importLink:["从 Excel 链接导入","Import from Excel link"],
   importNow:["导入","Import"], addContact:["新增司机资料","Add driver"], driverName:["司机姓名","Driver name"],
   edit:["编辑","Edit"], save:["保存","Save"], mapSetup:["地图设置","Map setup"],
@@ -78,16 +84,16 @@ const words = {
   expired:["历史路线仅供参考。","Past route for reference."],
   historicalSelected:["比较所选司机在历史时段的行程。","Compare selected drivers’ trips in this past window."],
   historicalAll:["比较历史时段内所有司机的行程。","Compare all drivers’ trips in this past window."],
-  openOwnWhatsApp:["打开此设备的 WhatsApp","Open WhatsApp on this device"],
+  openOwnWhatsApp:["打开 WhatsApp 网页版","Open WhatsApp Web"],
   confirmBeforeSend:["请先确认草稿。","Confirm the draft first."], routeError:["Google 路线计算失败，请检查地址或 Routes 配置。","Google route calculation failed. Check the address or Routes configuration."],
   routeSetup:["道路优化等待 Google Routes 配置。","Google Routes setup is needed for road-time optimization."],
   unknownError:["请求失败，请检查窗口和网络连接。","Request failed. Check the browser and network connection."],
   noPhoneLogin:["WhatsApp 会话需要重新授权","WhatsApp session needs authorization"],
-  opened:["已打开 WhatsApp App，请核对收件人和草稿后发送。","WhatsApp app opened. Check the recipient and draft before sending."],
+  opened:["已打开 WhatsApp 网页版，请核对收件人和草稿后发送。","WhatsApp Web opened. Check the recipient and draft before sending."],
   cancelled:["已取消打开 WhatsApp。","Opening WhatsApp was cancelled."],
   whatsappFailed:["未能准备 WhatsApp 草稿。","WhatsApp draft could not be prepared."],
   moreDrivers:["显示更多司机","Show more drivers"],
-  linkingWhatsApp:["正在打开 WhatsApp App…","Opening the WhatsApp app…"],
+  linkingWhatsApp:["正在打开 WhatsApp 网页版…","Opening WhatsApp Web…"],
   phoneProfileBusy:["WhatsApp 专用浏览器被占用。请完成扫码并关闭授权窗口后再发送。","The dedicated WhatsApp browser is in use. Finish linking WhatsApp and close the sign-in window before sending."],
   noSourceLogin:["Morpheus 会话需要重新授权","Morpheus session needs authorization"]
 };
@@ -122,7 +128,26 @@ start.value = local.toISOString().slice(0,16);
 let state = {}, pending = false, selected = new Set(), focus = "", segment = 0, problem = "", feedback = "";
 let pendingPlanReview = null, scheduleReview = [];
 const drafts = new Map();
+const templateStorageKey = "work-home-message-templates-v1";
+const defaultTemplates = [
+  {id:"sls-manual",name:"SLS OB Manual",message:"1245am SLS OB Manual\n\nName: [Passenger name]\nHP: [Passenger phone]\nDrop-Off: [Postal code]\n\nTotal: 1 Pax"},
+  {id:"manual-dropoff",name:"Manual Drop-Off",message:"[Time] [Pickup] OB Manual\n\nName: [Passenger name]\nHP: [Passenger phone]\nDrop-Off: [Postal code]\n\nTotal: [Pax] Pax"},
+  {id:"route-notice",name:"Route Notice",message:"Hi, this is Lylo Transport Operator.\n\nYour pick up time is [Time].\nPick-Up: [Pickup]\nDrop-Off: [Drop-off]\nGoogle Maps: [Route link]"}
+];
+let messageTemplates;
+try {
+  const saved = JSON.parse(localStorage.getItem(templateStorageKey));
+  messageTemplates = Array.isArray(saved) && saved.length && saved.every(item=>
+    typeof item.id === "string" && typeof item.name === "string" && typeof item.message === "string")
+    ? saved : defaultTemplates.map(item=>({...item}));
+} catch { messageTemplates = defaultTemplates.map(item=>({...item})); }
+
 const roster = () => state.roster || [];
+function driverEds(row) {
+  if (row.eds) return row.eds;
+  const match = (row.id + " " + row.name).match(/\beds[\s_-]*\d+\b/i);
+  return match ? match[0].toUpperCase() : "—";
+}
 const locked = () => pending || state.busy;
 const validWindow = () => state.start?.slice(0,16) === start.value;
 const routeAllowed = () => !locked() && validWindow();
@@ -230,7 +255,7 @@ function renderRoster() {
   const parent = get("drivers");
   const query = get("search").value.trim().toLowerCase();
   const filtered = roster().filter(row => (!get("eligible").checked || row.trips.length) &&
-    (row.name.toLowerCase().includes(query) || row.trips.some(t=>t.plate.toLowerCase().includes(query))));
+    (row.name.toLowerCase().includes(query) || driverEds(row).toLowerCase().includes(query) || row.trips.some(t=>t.plate.toLowerCase().includes(query))));
   const eligible = roster();
   get("driverCount").textContent = filtered.length + " / " + roster().length;
   const checked = get("selectAll");
@@ -256,6 +281,7 @@ function renderRoster() {
     const open = button(line,"",()=>{focus=row.id; segment=0; feedback=""; draw();},false,"driver-open");
     if (focus === row.id) open.setAttribute("aria-current","true");
     element("b",row.name,open);
+    element("small","EDS · " + driverEds(row),open);
     const plates = [...new Set(row.trips.map(t=>t.plate).filter(Boolean))].join(" / ");
     if (plates) element("small",plates,open);
     element("span",String(row.trips.length),line,"count");
@@ -434,7 +460,7 @@ function renderRoute() {
   contact.hidden = !row;
   contact.replaceChildren();
   if (row) {
-    element("span",say("driverPhone") + " · ",contact);
+    element("span","EDS · " + driverEds(row) + "  |  " + say("driverPhone") + " · ",contact);
     const number = row.phone_source === "conflict" ? say("conflicts") : row.phone || say("noDriverPhone");
     element(row.phone ? "strong" : "span",number,contact);
   }
@@ -519,19 +545,79 @@ function renderRoute() {
   phone.placeholder = "+65 …";
   const verified = row.phone_source === "excel" ? row.phone : "";
   const candidates = row.phone_candidates || [];
+  const defaultTemplate = messageTemplates.find(item=>item.id === "sls-manual") || messageTemplates[0];
   const draft = drafts.get(route.id) || {
-    message:"Hi, this is Lylo Transport Operator. Here is your Work to Home drop-off route for " +
-      state.start.slice(0,10) + " (Singapore time). " +
-      (exp ? "This is a past route for reference." : "Please open each section in order.") + "\n\n" +
-      route.links.map((item,index)=>(index+1)+". "+item.at.slice(11,16)+" SGT — "+item.url).join("\n\n")
+    message:defaultTemplate.message, templateId:defaultTemplate.id, templateName:defaultTemplate.name
   };
+  drafts.set(route.id,draft);
   phone.value = draft.phone ?? verified;
   element("small",say(exp ? "historicalPhoneHelp" : "saveRecipientHelp"),recipient);
   if (candidates.length) element("small",say("candidates") + " · " + candidates.join(" / "),recipient,"warning");
+  const templates = element("fieldset","",sender,"message-templates");
+  element("legend",say("templates"),templates);
+  element("small",say("templateHelp"),templates);
+  const templateControls = element("div","",templates,"links");
+  const templateSelect = element("select","",templateControls);
+  templateSelect.setAttribute("aria-label",say("chooseTemplate"));
+  const emptyTemplate = element("option",say("chooseTemplate"),templateSelect);
+  emptyTemplate.value = "";
+  for (const item of messageTemplates) {
+    const option = element("option",item.name,templateSelect);
+    option.value = item.id;
+  }
+  const nameLabel = element("label",say("templateName"),templates,"draft-text");
+  const templateName = element("input","",nameLabel);
+  templateName.maxLength = 100;
+  templateSelect.value = draft.templateId || defaultTemplate.id;
+  templateName.value = draft.templateName ?? messageTemplates.find(item=>item.id === templateSelect.value)?.name ?? "";
+  templateName.oninput = ()=>{
+    draft.templateName = templateName.value;
+    drafts.set(route.id,{...draft});
+  };
+  templateSelect.onchange = ()=>{
+    const chosen = messageTemplates.find(item=>item.id === templateSelect.value);
+    if (!chosen) return;
+    draft.templateId = chosen.id;
+    draft.templateName = chosen.name;
+    templateName.value = chosen.name;
+    message.value = chosen.message;
+    edited();
+  };
+  button(templateControls,"applyTemplate",()=>{
+    const chosen = messageTemplates.find(item=>item.id === templateSelect.value);
+    if (!chosen) return;
+    message.value = chosen.message;
+    edited();
+  },locked());
+  function saveMessageTemplate(asNew) {
+    const name = templateName.value.trim();
+    if (!name) { templateName.focus(); return; }
+    if (!message.value.trim()) { message.focus(); return; }
+    const current = messageTemplates.find(item=>item.id === templateSelect.value);
+    if (!asNew && !current) { templateSelect.focus(); return; }
+    const id = asNew ? crypto.randomUUID() : current.id;
+    const item = {id,name,message:message.value};
+    const next = asNew ? [...messageTemplates,item] : messageTemplates.map(value=>value.id === id ? item : value);
+    try {
+      localStorage.setItem(templateStorageKey,JSON.stringify(next));
+      messageTemplates = next;
+      if (asNew) {
+        const option = element("option",name,templateSelect);
+        option.value = id;
+      } else templateSelect.selectedOptions[0].textContent = name;
+      templateSelect.value = id;
+      draft.templateId = id;
+      draft.templateName = name;
+      drafts.set(route.id,{...draft});
+      feedbackLine.textContent = say("templateSaved");
+    } catch { feedbackLine.textContent = say("templateFailed"); }
+  }
+  button(templateControls,"saveTemplate",()=>saveMessageTemplate(false),locked());
+  button(templateControls,"newTemplate",()=>saveMessageTemplate(true),locked());
   const messageLabel = element("label",say("draftText"),sender,"draft-text");
   const message = element("textarea","",messageLabel);
   message.value = draft.message;
-  message.rows = 5;
+  message.rows = 10;
   message.required = true;
   message.disabled = locked();
   if (row.phone_source === "conflict") element("small",say("conflicts"),sender,"warning");
@@ -542,7 +628,7 @@ function renderRoute() {
     if (!phone.reportValidity()) return;
     const result = await run("recipient",{driver:row.id,plan:route.id,phone:phone.value});
     if (result) {
-      drafts.set(route.id,{phone:result.phone,message:message.value,phoneSaved:true});
+      drafts.set(route.id,{...draft,phone:result.phone,message:message.value,phoneSaved:true,confirmation:"",whatsappUrl:""});
       renderRoute();
     }
   },locked() || !validWindow() || !phone.value.trim() || phone.value === verified);
@@ -551,27 +637,40 @@ function renderRoute() {
   confirmDraft.disabled = blocked;
   const send = button(sender,"send",async()=>{
     if (blocked || locked() || state.whatsapp_authorizing) return;
-    if (!draft.confirmation) { feedbackLine.textContent = say("confirmBeforeSend"); return; }
+    if (!draft.confirmation) {
+      feedbackLine.textContent = say("confirmBeforeSend");
+      feedbackLine.scrollIntoView({block:"nearest"});
+      confirmDraft.focus();
+      return;
+    }
+    const tab = window.open("about:blank","lylo-whatsapp-web");
     const token = draft.confirmation;
     draft.confirmation = "";
     const result = await run("send",{driver:row.id,plan:route.id,confirmation:token});
-    if (result?.whatsapp_url) {
+    if (result?.whatsapp_url?.startsWith("https://web.whatsapp.com/send?")) {
+      if (tab) { tab.location.href = result.whatsapp_url; tab.focus(); }
+      else window.location.assign(result.whatsapp_url);
       drafts.set(route.id,{...draft,confirmation:"",whatsappUrl:result.whatsapp_url});
       renderRoute();
-    }
+    } else if (tab && tab.location.href === "about:blank") tab.close();
   },blocked || state.whatsapp_authorizing,"primary");
-  if (draft.whatsappUrl?.startsWith("whatsapp://send?") && !blocked) {
+  if (draft.whatsappUrl?.startsWith("https://web.whatsapp.com/send?") && !blocked) {
     const open = element("a",say("openOwnWhatsApp"),sender,"link-button");
     open.href = draft.whatsappUrl;
+    open.target = "lylo-whatsapp-web";
+    open.rel = "noopener";
   }
   const feedbackLine = element("small",draft.confirmation ? say(draft.saved_phone ? "recipientSaved" : "confirmed")
     : draft.phoneSaved ? say("phoneSaved") : "",sender);
   feedbackLine.setAttribute("role","status");
   function edited() {
-    drafts.set(route.id,{message:message.value,phone:phone.value});
+    draft.message = message.value;
+    draft.phone = phone.value;
     draft.confirmation = "";
     draft.whatsappUrl = "";
-    feedbackLine.textContent = "";
+    drafts.set(route.id,{...draft});
+    sender.querySelector("a.link-button")?.remove();
+    feedbackLine.textContent = say("confirmBeforeSend");
   }
   message.oninput = edited;
   phone.oninput = ()=>{
@@ -582,7 +681,7 @@ function renderRoute() {
     event.preventDefault();
     if (blocked) return;
     const reviewed = await run("confirm",{driver:row.id,plan:route.id,phone:phone.value,message:message.value});
-    if (reviewed) { drafts.set(route.id,reviewed); renderRoute(); }
+    if (reviewed) { drafts.set(route.id,{...draft,...reviewed}); renderRoute(); }
   };
   if (route.send_state) {
     const needsWhatsAppLogin = route.send_state === "failed" &&
