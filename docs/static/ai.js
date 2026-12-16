@@ -106,7 +106,16 @@ async function ask(event) {
   }
 }
 
-$('openAI').addEventListener('click', () => { translate(); $('aiDialog').showModal(); $('aiQuestion').focus(); });
+$('openAI').addEventListener('click', () => {
+  translate();
+  const dialog = $('aiDialog');
+  if (dialog.open) {
+    dialog.close();
+  } else {
+    dialog.show();
+    $('aiQuestion').focus();
+  }
+});
 $('aiClose').addEventListener('click', () => $('aiDialog').close());
 $('aiForm').addEventListener('submit', ask);
 document.querySelectorAll('[data-ai-example]').forEach((button) => {
