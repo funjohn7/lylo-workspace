@@ -6,7 +6,7 @@
   <title>Lylo Work to Home</title>
   <link rel="icon" href="./static/lylo-logo.png" type="image/png">
   <link rel="stylesheet" href="./static/style.css?v=8">
-  <script defer src="./static/app.js"></script>
+  <script type="module" src="./static/cloud-client.js"></script>
   <script type="module" src="./static/atmosphere.js"></script>
   <script type="module" src="./static/ai.js?v=8"></script>
 
@@ -26,7 +26,7 @@
   </header>
   <main>
     <section id="pagesConnection" class="controls" hidden>
-      <button id="connectPages" type="button"></button>
+      <a id="connectPages" class="link-button" href="./"></a>
       <p id="pagesHelp" class="notice"></p>
     </section>
     <section class="hero" aria-labelledby="pageTitle">
