@@ -76,6 +76,18 @@ input[type=checkbox]{accent-color:var(--brand);width:17px;height:17px;margin:0}
 .send-line{margin-top:16px;padding-top:13px;border-top:1px solid var(--edge)}
 .send-line label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .warning{color:var(--warn);margin:8px 0}
+.ai-dialog{width:min(700px,calc(100vw - 24px));max-height:85dvh}
+.ai-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ai-examples{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.ai-context{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted)}
+.ai-examples button{font-size:12px;white-space:normal;text-align:left}
+.ai-messages{min-height:160px;max-height:45dvh;overflow:auto;display:grid;align-content:start;gap:10px;margin:12px 0}
+.ai-line{padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-line.user{background:var(--soft)}
+.ai-line p{margin-top:4px}
+.ai-form{display:grid;gap:8px}
+.ai-form textarea{width:100%;resize:vertical;border:1px solid var(--control-border);border-radius:8px;background:white;color:var(--ink);padding:10px;font:inherit}
+.ai-form button{justify-self:end}
 @media(max-width:800px){.workspace{grid-template-columns:minmax(175px,32%) minmax(0,1fr);gap:14px}.driver{padding:0 5px}.roster-filters{justify-content:flex-start}.route-head{flex-wrap:wrap}.map iframe{height:330px}}
 @media(max-width:575px){.top{height:auto;min-height:66px;padding:9px 12px}.brand{font-size:14px;gap:7px}.brand-logo{width:36px;height:36px}.top-actions{justify-content:flex-end;gap:4px}.top-actions button{font-size:11px;padding:4px 6px}.workspace{grid-template-columns:1fr}.driver-list{max-height:230px}.controls button{font-size:13px}.route-content,.route-head{padding:13px}}
 
@@ -98,6 +110,7 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 .driver:hover{background:#edf4ff}
 .driver-open:focus-visible{border-radius:5px}
 .modal{width:min(560px,calc(100% - 30px));padding:20px;color:var(--ink)}
+.modal.ai-dialog{width:min(700px,calc(100vw - 24px))}
 .modal::backdrop{background:#10254580;backdrop-filter:blur(5px)}
 .modal textarea{width:100%;min-height:124px;margin:12px 0;padding:10px;border:1px solid var(--edge);border-radius:8px;font:inherit}
 .reveal.appeared,.driver.appeared{animation:arrive .32s ease-out both}
@@ -155,34 +168,8 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 [data-theme="dark"] .top{background:#293d57f2}
 [data-theme="dark"] .hero{border-color:#4269a4;background:linear-gradient(108deg,#233654 20%,#315487 100%)}
 [data-theme="dark"] .controls,[data-theme="dark"] .route,[data-theme="dark"] .modal{background:#2b3e58}
-[data-theme="dark"] button,[data-theme="dark"] .link-button,[data-theme="dark"] input:not([type=checkbox]),[data-theme="dark"] textarea{background:#324862;color:var(--ink)}
-[data-theme="dark"] button:hover:not(:disabled),[data-theme="dark"] .link-button:hover{background:var(--soft)}
-[data-theme="dark"] button.primary,[data-theme="dark"] .timeline li:first-child .stop-index{background:#246ad0;color:white}
-[data-theme="dark"] button.primary:hover:not(:disabled){background:var(--brand-hover)}
-[data-theme="dark"] .driver-open,[data-theme="dark"] .driver-open:hover:not(:disabled),[data-theme="dark"] .snapshot-trigger,[data-theme="dark"] .snapshot-trigger:hover:not(:disabled),[data-theme="dark"] button.plain{background:transparent}
-[data-theme="dark"] .driver:hover,[data-theme="dark"] .segment-tabs button[aria-pressed=true]{background:var(--soft)}
-[data-theme="dark"] .empty,[data-theme="dark"] .map-placeholder{background:linear-gradient(145deg,#314761,#273951)}
-[data-theme="dark"] .map{background:#293c56}
-[data-theme="dark"] .route-phone strong,[data-theme="dark"] .recipient strong{color:#a5c9ff}
-[data-theme="dark"] .error{color:#ffaea1}
-[data-theme="dark"] .dropoff-alert{background:#39291e;color:#ffd0a5;border-color:#805635}
-
-#pagesConnection[hidden]{display:none}
-#pagesConnection .notice{margin:0;align-self:center}
-.ai-dialog{width:min(700px,calc(100vw - 24px));max-height:85dvh}
-.ai-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.ai-examples{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
-.ai-context{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted)}
-.ai-examples button{font-size:12px;white-space:normal;text-align:left}
-.ai-messages{min-height:160px;max-height:45dvh;overflow:auto;display:grid;align-content:start;gap:10px;margin:12px 0}
-.ai-line{padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere}
-.ai-line.user{background:var(--soft)}
-.ai-line p{margin-top:4px}
-.ai-form{display:grid;gap:8px}
-.ai-form textarea{width:100%;resize:vertical;border:1px solid var(--control-border);border-radius:8px;background:white;color:var(--ink);padding:10px;font:inherit}
-.ai-form button{justify-self:end}
-.modal.ai-dialog{width:min(700px,calc(100vw - 24px))}
 [data-theme="dark"] .ai-form textarea{background:#213249;color:#f4f8ff}
+
 /* AI assistant: compact, mobile-first chat surface */
 .modal.ai-dialog{width:min(520px,calc(100vw - 24px));height:min(760px,calc(100dvh - 28px));max-height:none;padding:0;overflow:hidden;display:none;flex-direction:column;background:#f8faff;border:1px solid #dce6f7;border-radius:24px;box-shadow:0 28px 90px #173e7838}
 .modal.ai-dialog[open]{display:flex}
@@ -228,6 +215,18 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 [data-theme="dark"] .ai-form{background:#213249;border-color:#5b7190}
 [data-theme="dark"] .modal.ai-dialog .ai-form textarea{color:#f4f8ff}
 @media(max-width:575px){.modal.ai-dialog{width:100vw;height:100dvh;max-height:none;margin:0;border-radius:0;border:0}.ai-header{padding:12px 15px}.ai-scroll{padding:0 15px 15px}.ai-bottom{padding-bottom:max(14px,env(safe-area-inset-bottom))}}
+
+/* Keep the assistant available while the dispatch page remains interactive. */
+.modal.ai-dialog{position:fixed;inset:auto 20px 20px auto;width:min(420px,calc(100vw - 32px));height:min(620px,calc(100dvh - 40px));margin:0;z-index:1000;border-radius:20px;box-shadow:0 18px 55px #173e7840}
+.modal.ai-dialog::backdrop{display:none}
+@media(max-width:575px){.modal.ai-dialog{inset:auto 8px max(8px,env(safe-area-inset-bottom)) auto;width:calc(100vw - 16px);height:min(620px,calc(100dvh - 70px));border:1px solid #dce6f7;border-radius:18px}}
+
+.ai-orb-button{position:fixed;left:calc(100vw - 80px);top:calc(100dvh - 80px);z-index:1001;display:grid;place-items:center;width:58px;height:58px;padding:0;border:1px solid #ffffffa8;border-radius:50%;color:#fff;background:linear-gradient(145deg,#0062ff,#5981ff 48%,#ad6cff);box-shadow:0 10px 26px #1f4ecb5e,0 2px 5px #173e7840;cursor:grab;touch-action:none;user-select:none;transition:box-shadow .16s,transform .16s}
+.ai-orb-button span{font-size:31px;line-height:1;pointer-events:none}
+.ai-orb-button:hover{transform:scale(1.07);box-shadow:0 13px 30px #1f4ecb75}
+.ai-orb-button:active{cursor:grabbing;transform:scale(.97)}
+.ai-orb-button:focus-visible{outline:3px solid #153cbb;outline-offset:3px}
+[data-theme="dark"] .ai-orb-button{border-color:#a7b9dc}
 [data-theme="dark"] button,[data-theme="dark"] .link-button,[data-theme="dark"] input:not([type=checkbox]),[data-theme="dark"] textarea{background:#324862;color:var(--ink)}
 [data-theme="dark"] button:hover:not(:disabled),[data-theme="dark"] .link-button:hover{background:var(--soft)}
 [data-theme="dark"] button.primary,[data-theme="dark"] .timeline li:first-child .stop-index{background:#246ad0;color:white}
@@ -242,8 +241,3 @@ button.primary:hover:not(:disabled){box-shadow:0 5px 12px #0062ff24}
 
 #pagesConnection[hidden]{display:none}
 #pagesConnection .notice{margin:0;align-self:center}
-
-/* Keep the assistant available while the dispatch page remains interactive. */
-.modal.ai-dialog{position:fixed;inset:auto 20px 20px auto;width:min(420px,calc(100vw - 32px));height:min(620px,calc(100dvh - 40px));margin:0;z-index:1000;border-radius:20px;box-shadow:0 18px 55px #173e7840}
-.modal.ai-dialog::backdrop{display:none}
-@media(max-width:575px){.modal.ai-dialog{inset:auto 8px max(8px,env(safe-area-inset-bottom)) auto;width:calc(100vw - 16px);height:min(620px,calc(100dvh - 70px));border:1px solid #dce6f7;border-radius:18px}}
