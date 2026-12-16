@@ -1,7 +1,3 @@
-import { initializeApp, getApp, getApps } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js';
-
 const $ = id => document.getElementById(id);
 const zh = () => localStorage.getItem('work-home-lang') !== 'en';
 const t = (cn, en) => zh() ? cn : en;
@@ -12,43 +8,60 @@ function line(role, text) {
   const row = document.createElement('div');
   row.className = `ai-line ${role}`;
   const label = document.createElement('strong');
+  label.className = 'ai-line-label';
   label.textContent = role === 'user' ? t('你', 'You') : 'AI';
   const body = document.createElement('p');
   body.textContent = text;
   row.append(label, body);
   $('aiMessages').append(row);
-  $('aiMessages').scrollTop = $('aiMessages').scrollHeight;
+  $('aiScroll').scrollTop = $('aiScroll').scrollHeight;
 }
 
 async function connect() {
   if (model) return model;
+  if (location.origin !== 'https://funjohn7.github.io') {
+    throw new Error(t('AI 请在公开网站使用：https://funjohn7.github.io/lylo-workspace/',
+      'Use AI on the public site: https://funjohn7.github.io/lylo-workspace/'));
+  }
+  const [firebase, firebaseAI, firebaseCheck] = await Promise.all([
+    import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/13.5.1/firebase-ai.js'),
+    import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js'),
+  ]);
   const response = await fetch(new URL('cloud-config.json', import.meta.url), { cache: 'no-store' });
   if (!response.ok) throw new Error('Firebase configuration unavailable');
   const config = await response.json();
   const siteKey = config.aiAppCheckSiteKey || '6Lfm-kcuAAAAAJXbiLcimOb2AUAvrJq57bin1stm';
-  const app = getApps().some(item => item.name === 'work-home-ai') ? getApp('work-home-ai') : initializeApp({
+  const app = firebase.getApps().some(item => item.name === 'work-home-ai') ? firebase.getApp('work-home-ai') : firebase.initializeApp({
     projectId: config.projectId, apiKey: config.apiKey, authDomain: config.authDomain,
     appId: '1:1038118723017:web:7003ebcd75cdb3a5241c18',
   }, 'work-home-ai');
-  initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(siteKey),
+  firebaseCheck.initializeAppCheck(app, {
+    provider: new firebaseCheck.ReCaptchaEnterpriseProvider(siteKey),
     isTokenAutoRefreshEnabled: true,
   });
-  const ai = getAI(app, { backend: new GoogleAIBackend() });
-  model = getGenerativeModel(ai, { model: 'gemini-3.5-flash-lite' });
+  const ai = firebaseAI.getAI(app, { backend: new firebaseAI.GoogleAIBackend() });
+  model = firebaseAI.getGenerativeModel(ai, { model: 'gemini-3.5-flash-lite' });
   return model;
 }
 
 function translate() {
   $('openAI').textContent = t('AI 助手', 'AI assistant');
-  $('aiTitle').textContent = t('Work to Home AI 助手', 'Work to Home AI assistant');
-  $('aiNotice').textContent = t('问题会发送至 Google Gemini。请勿输入司机电话号码、乘客资料或其他敏感信息。AI 建议须由 Ops 核对后再执行。',
-    'Questions are sent to Google Gemini. Do not enter driver phone numbers, passenger details, or other sensitive data. Ops must review AI suggestions before acting.');
+  $('aiTitle').textContent = 'Work to Home AI';
+  $('aiSubtitle').textContent = t('你的运营助手', 'Your operations assistant');
+  $('aiWelcomeTitle').textContent = t('今天想处理什么？', 'What can I help with?');
+  $('aiWelcomeText').textContent = t('可以问路线、行程分析，或让 AI 起草给司机的消息。',
+    'Ask about routes, trip analysis, or a message to your driver.');
+  $('aiNotice').textContent = t('由 Gemini 提供 · 请核对建议，勿输入敏感资料',
+    'Powered by Gemini · Review suggestions and avoid sensitive details');
+  $('aiPublicHelp').hidden = location.origin === 'https://funjohn7.github.io';
+  $('aiPublicLink').textContent = t('在公开网站打开 AI 助手 ↗', 'Open the AI assistant on the public site ↗');
   $('aiIncludeDataLabel').textContent = t('将当前时段的司机姓名、行程时间和上下车地点一并发送给 Google Gemini（不含电话号码）',
     'Include driver names, trip times and pickup/drop-off places from the current window in the Google Gemini request (no phone numbers)');
   $('aiQuestion').placeholder = t('询问路线、行程分析或 WhatsApp 文案…', 'Ask about routes, trip analysis, or WhatsApp wording…');
-  $('aiSend').textContent = t('发送问题', 'Ask AI');
-  $('aiClose').textContent = t('关闭', 'Close');
+  $('aiSend').title = t('发送', 'Send');
+  $('aiClose').setAttribute('aria-label', t('关闭', 'Close'));
+  document.querySelectorAll('.ai-line.user .ai-line-label').forEach(item => { item.textContent = t('你','You'); });
   document.querySelectorAll('[data-ai-example]').forEach((button) => {
     button.textContent = t(button.dataset.zh, button.dataset.en);
   });
@@ -62,6 +75,7 @@ async function ask(event) {
   $('aiSend').disabled = true;
   $('aiQuestion').value = '';
   line('user', question);
+  $('aiDialog').classList.add('has-messages');
   const progress = t('思考中…', 'Thinking…');
   line('assistant', progress);
   const answer = $('aiMessages').lastElementChild.querySelector('p');
@@ -92,7 +106,7 @@ async function ask(event) {
   }
 }
 
-$('openAI').addEventListener('click', () => { translate(); $('aiDialog').showModal(); });
+$('openAI').addEventListener('click', () => { translate(); $('aiDialog').showModal(); $('aiQuestion').focus(); });
 $('aiClose').addEventListener('click', () => $('aiDialog').close());
 $('aiForm').addEventListener('submit', ask);
 document.querySelectorAll('[data-ai-example]').forEach((button) => {
