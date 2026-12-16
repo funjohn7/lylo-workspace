@@ -5,6 +5,15 @@ const words = {
   lightTheme:["白天模式","Light mode"], darkTheme:["夜晚模式","Dark mode"],
   searchContacts:["搜索司机资料","Search driver details"], noContacts:["没有符合条件的司机资料。","No matching driver records."],
   confirm:["确认草稿","Confirm draft"], confirmed:["草稿已确认，尚未发送","Draft confirmed and ready to send"],
+  localPassengerDraft:["在本机工作台打开，自动读取乘客姓名和电话","Open the local workspace to fill passenger names and phone numbers"],
+  poolReview:["查看拼车建议","Review pooling suggestions"],
+  poolTitle:["拼车建议","Pooling recommendation"],
+  poolVehicles:["把乘客转到接收车辆","Move passengers to the receiving vehicle"],
+  poolSeats:["接收车辆可用的乘客座位数","Passenger seats in the receiving vehicle"],
+  poolConfirm:["确认拼车并重算路线","Confirm pooling and replan"],
+  poolScope:["确认后更新工作台中的行程分配和路线。请在 Morpheus 同步司机分配。","Confirmation updates trips and routes in this workspace. Update the driver assignment in Morpheus."],
+  poolDone:["拼车已应用，路线已重算","Pooling applied and routes replanned"],
+  poolWorking:["正在重算拼车路线…","Replanning pooled trips…"],
   templateFormat:["编辑模板格式","Edit template format"],
   templateFields:["保留方括号内的字段名，套用时会自动填入行程资料。","Keep the field names in brackets to insert trip details."],
   checkTemplateFields:["请填写草稿中剩余的方括号字段。","Fill in the remaining bracketed fields in the draft."],
@@ -177,6 +186,13 @@ const validWindow = () => state.start?.slice(0,16) === start.value;
 const routeAllowed = () => !locked() && validWindow();
 const publicSite = location.origin === "https://funjohn7.github.io";
 const localOrigin = "http://127.0.0.1:8767";
+const localDraftRequest = new URLSearchParams(location.hash.slice(1));
+const requestedWindow = localDraftRequest.get("draftWindow");
+const requestedDriver = localDraftRequest.get("driver");
+function selectRequestedDriver(data) {
+  return requestedDriver && data.start?.slice(0,16) === requestedWindow &&
+    data.roster?.some(row=>row.id === requestedDriver) ? requestedDriver : "";
+}
 const apiUrl = path => "/api/work-home/" + path;
 const requestHeaders = () => ({"X-Work-Home":"1"});
 function pagesControls() {
@@ -208,7 +224,7 @@ async function refresh() {
   try {
     const next = await api("status");
     if (next.version && next.version !== state.version) {
-      focus = next.roster.find(row=>row.trips.length)?.id || "";
+      focus = selectRequestedDriver(next) || next.roster.find(row=>row.trips.length)?.id || "";
       selected.clear();
       drafts.clear();
       start.value = next.start.slice(0,16);
@@ -664,6 +680,14 @@ function renderRoute() {
   message.rows = 10;
   message.required = true;
   message.disabled = locked();
+  const localDraftLink = element("a",say("localPassengerDraft"),messageLabel);
+  localDraftLink.href = localOrigin + "/#" + new URLSearchParams({draftWindow:state.start.slice(0,16),driver:row.id});
+  localDraftLink.target = "_blank";
+  localDraftLink.rel = "noopener";
+  const updatePassengerDraftLink = ()=> {
+    localDraftLink.hidden = !publicSite || !/\[Passenger (name|phone)\]/.test(message.value);
+  };
+  updatePassengerDraftLink();
   if (row.phone_source === "conflict") element("small",say("conflicts"),sender,"warning");
   else if (!verified && !draft.phone) element("small",say("enterRecipient"),sender,"warning");
   const blocked = !routeAllowed() ||
@@ -708,6 +732,7 @@ function renderRoute() {
     : draft.phoneSaved ? say("phoneSaved") : "",sender);
   feedbackLine.setAttribute("role","status");
   function edited() {
+    updatePassengerDraftLink();
     draft.message = message.value;
     draft.phone = phone.value;
     draft.confirmation = "";
@@ -752,7 +777,7 @@ function drawStatus() {
   const loaded = state.version ? active.length+" "+say("matched")+" · "+active.reduce((n,r)=>n+r.trips.length,0)+" "+say("trips")
     +(state.excluded ? " · "+state.excluded+" "+say("excluded"):"")
     +(state.historical ? " · "+say("history"):"") : say("noData");
-  const status = locked() ? say(({load:"reading",plan:"planning",send:"sending",compare_dropoff:"comparingDropoff"})[state.operation] || "working")
+  const status = locked() ? say(({load:"reading",plan:"planning",pool:"poolWorking",send:"sending",compare_dropoff:"comparingDropoff"})[state.operation] || "working")
     : feedback ? say(feedback) : state.version && !validWindow() ? say("changed") : loaded;
   const images = state.captures;
   get("status").textContent = status + (images?.total && !feedback
@@ -777,10 +802,71 @@ function drawStatus() {
   get("planSelected").textContent = say("planSelected") + (selected.size ? " · " + selected.size : "");
   drawError();
 }
+const poolDialog = element("dialog","",document.body,"modal");
+let lastPoolVersion = "", lastPoolRecommendation = "", waitingForPool = false;
+function showPoolRecommendation() {
+  const options = state.pool_recommendations || [];
+  if (!options.length || !routeAllowed() || poolDialog.open) return;
+  poolDialog.replaceChildren();
+  element("h2",say("poolTitle"),poolDialog);
+  const selector = element("select","",poolDialog);
+  selector.setAttribute("aria-label",say("poolTitle"));
+  const name = id=>roster().find(row=>row.id === id)?.name || id;
+  for (const item of options) {
+    const option = element("option",item.at.slice(11,16) + " · " + item.dropoff + " · " + name(item.source) + " (" + item.source_plate + ") → " + name(item.target) + " (" + item.target_plate + ")",selector);
+    option.value = item.id;
+  }
+  const detail = element("p","",poolDialog);
+  const capacity = element("label",say("poolSeats"),poolDialog);
+  const seats = element("input","",capacity);
+  seats.type = "number";
+  seats.step = "1";
+  seats.max = "99";
+  element("p",say("poolScope"),poolDialog,"notice");
+  const controls = element("div","",poolDialog,"links");
+  button(controls,"close",()=>poolDialog.close());
+  const confirm = button(controls,"poolConfirm",async()=>{
+    if (!seats.reportValidity() || !routeAllowed()) return;
+    const recommendation = selector.value;
+    poolDialog.close();
+    waitingForPool = true;
+    if (!await run("pool",{version:state.version,recommendation,seats:Number(seats.value)})) waitingForPool = false;
+  },true,"primary");
+  function showChoice() {
+    const item = options.find(item=>item.id === selector.value);
+    const total = item.source_pax + item.target_pax;
+    detail.textContent = say("poolVehicles") + " · " + item.pickup + " · " +
+      item.source_pax + " + " + item.target_pax + " = " + total + " Pax";
+    seats.min = String(total);
+    seats.value = "";
+    confirm.disabled = true;
+  }
+  selector.onchange = showChoice;
+  seats.oninput = ()=>{ confirm.disabled = !seats.value || !seats.validity.valid; };
+  showChoice();
+  lastPoolRecommendation = options[0].id;
+  poolDialog.showModal();
+}
+
 function draw() {
+  if (waitingForPool && !locked()) {
+    waitingForPool = false;
+    if (!problem && !state.problem) feedback = "poolDone";
+  }
   drawStatus();
   renderRoster();
   renderRoute();
+  get("poolReview")?.remove();
+  const options = state.pool_recommendations || [];
+  if (state.version !== lastPoolVersion) {
+    lastPoolVersion = state.version;
+    lastPoolRecommendation = "";
+  }
+  if (options.length && routeAllowed()) {
+    const review = button(get("planAll").parentElement,"poolReview",showPoolRecommendation);
+    review.id = "poolReview";
+    if (!lastPoolRecommendation && !document.querySelector("dialog[open]")) showPoolRecommendation();
+  }
   if (get("dropoffDialog").open) renderDropoff();
   reviewPlannedRuns();
   if (get("scheduleDialog").open) renderScheduleReview();
@@ -1009,5 +1095,10 @@ function watchReveal(elements) {
 watchReveal(document.querySelectorAll(".reveal"));
 updateLanguage();
 refresh().then(()=>{
+  if (!publicSite && requestedWindow && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(requestedWindow)) {
+    start.value = requestedWindow;
+    draw();
+    if (state.version && !validWindow()) return;
+  }
   if (!state.version && !state.busy && !problem) run("load",{start:start.value+":00+08:00"});
 });
