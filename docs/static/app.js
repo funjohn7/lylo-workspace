@@ -75,7 +75,7 @@ const words = {
   road:["Google 道路时间优化","Optimized using Google road travel times"], heuristic:["Google 道路时间近似优化","Estimated optimization using Google road travel times"],
   schedule:["按 Morpheus 计划时间排站","Stops ordered by Morpheus schedule"], segment:["第","Segment"],
   capturesReady:["截图已完成","Route images ready"], capturesFailed:["截图失败","Failed captures"],
-  map:["Google Maps 路线","Google Maps route"], mapLoading:["正在后台截取 Google Maps 路线…","Capturing this route from Google Maps…"], captureError:["路线截图暂不可用","Route screenshot unavailable"], retry:["重新截图","Retry capture"],
+  map:["Google Maps 路线","Google Maps route"], mapLoading:["截图正在后台准备…","Preparing this snapshot in the background…"], captureError:["路线截图暂不可用","Route screenshot unavailable"], retry:["重新截图","Retry capture"],
   mapHelp:["可点击「打开 Google Maps」，查看这个分段的实际道路。","Open Google Maps to view the actual driving route for this segment."],
   openMap:["打开 Google Maps","Open Google Maps"], copy:["复制 Google Maps 链接","Copy Google Maps links"],
   copied:["已复制该司机全部分段链接","Copied all route links for this driver"], copyError:["剪贴板不可用，请手动复制以下链接。","Clipboard unavailable. Copy the links manually."], close:["关闭","Close"],
@@ -202,7 +202,8 @@ function pagesControls() {
 }
 get("connectPages").onclick = ()=>location.assign(localOrigin + "/");
 
-let activeMap = null;
+const mapCaptures = new Map();
+let activeMapDownloads = 0, mapView = null;
 async function api(path, data) {
   const options = {headers:requestHeaders(),cache:"no-store"};
   if (data !== undefined) {
@@ -231,12 +232,13 @@ async function refresh() {
       segment = 0;
       driverLimit = 60;
     }
-    const {captures:nextCaptures,...nextData} = next;
-    const {captures:currentCaptures,...currentData} = state;
+    const {captures:nextCaptures,capture_states:nextCaptureStates,...nextData} = next;
+    const {captures:currentCaptures,capture_states:currentCaptureStates,...currentData} = state;
     const changed = JSON.stringify(nextData) !== JSON.stringify(currentData);
     const newWorkbook = Boolean(next.contacts && next.contacts.timestamp !== state.contacts?.timestamp);
     if (newWorkbook) drafts.clear();
     state = next;
+    syncMapCaptures();
     if (changed) draw();
     else if (JSON.stringify(nextCaptures) !== JSON.stringify(currentCaptures)) drawStatus();
     if (newWorkbook && get("contactDialog").open) showContacts(1);
@@ -337,25 +339,61 @@ function mapLink(host,link) {
   a.target = "_blank";
   a.rel = "noopener noreferrer";
 }
-function captureFor(route,index) {
-  const key = route.id + ":" + index;
-  if (activeMap?.key === key) return activeMap;
-  if (activeMap?.url) URL.revokeObjectURL(activeMap.url);
-  const capture = {key};
-  activeMap = capture;
-  const imagePath = "map/" + route.id + "/" + index + "/image";
-  capture.blob = (publicSite ? window.WorkHomeCloud.request(imagePath) : fetch(apiUrl(imagePath),
-    {headers:requestHeaders()})).then(response=>{
-      if (!response.ok) throw new Error(say("captureError"));
-      return response.blob();
-    });
-  return capture;
+function mapKey(route,index) {
+  return route.id + ":" + index;
 }
-function imageFor(row,route,index) {
-  const capture = captureFor(route,index);
-  if (!capture.cards) capture.cards = {};
-  capture.cards[lang] ||= routeImage(row,route,index,capture.blob);
-  return capture.cards[lang];
+function syncMapCaptures() {
+  const activeKeys = new Set();
+  const drivers = new Map(roster().map(row=>[row.id,row]));
+  for (const [driver,route] of Object.entries(state.plans || {})) {
+    const row = drivers.get(driver);
+    if (!row) continue;
+    route.links.forEach((_,index)=>{
+      const key = mapKey(route,index);
+      activeKeys.add(key);
+      const capture = mapCaptures.get(key) || {row,route,index};
+      // Older backends support background capture but do not report per-segment readiness.
+      capture.stage = state.capture_states?.[route.id]?.[index] ?? "ready";
+      mapCaptures.set(key,capture);
+    });
+  }
+  for (const [key,capture] of mapCaptures) {
+    if (activeKeys.has(key)) continue;
+    if (capture.url) URL.revokeObjectURL(capture.url);
+    mapCaptures.delete(key);
+  }
+  downloadReadyMaps();
+  mapView?.();
+}
+function downloadReadyMaps() {
+  for (const [key,capture] of mapCaptures) {
+    if (activeMapDownloads >= 3) break;
+    if (capture.loading || capture.error || capture.url || capture.stage !== "ready") continue;
+    capture.loading = true;
+    activeMapDownloads++;
+    prepareMapCard(capture).then(blob=>{
+      if (mapCaptures.get(key) !== capture) return;
+      capture.blob = blob;
+      capture.url = URL.createObjectURL(blob);
+    }).catch(()=>{
+      capture.error = true;
+    }).finally(()=>{
+      capture.loading = false;
+      activeMapDownloads--;
+      mapView?.();
+      drawStatus();
+      downloadReadyMaps();
+    });
+  }
+}
+async function prepareMapCard({row,route,index}) {
+  const path = "map/" + route.id + "/" + index + "/image";
+  const response = publicSite ? await window.WorkHomeCloud.request(path) :
+    await fetch(apiUrl(path),{headers:requestHeaders()});
+  if (!response.ok) throw new Error(say("captureError"));
+  const card = await routeImage(row,route,index,await response.blob());
+  if (!card) throw new Error(say("captureError"));
+  return card;
 }
 const routePreview = get("routePreview");
 const routePreviewImage = get("routePreviewImage");
@@ -363,39 +401,47 @@ routePreview.addEventListener("close",()=>{
   URL.revokeObjectURL(routePreviewImage.src);
   routePreviewImage.removeAttribute("src");
 });
-
-function showMap(host,row,route) {
+function showMap(host,route,copySnapshot) {
   const index = segment;
-  const placeholder = element("div","",host,"map-placeholder");
-  element("h3",say("mapLoading"),placeholder);
-  placeholder.setAttribute("role","status");
-  const capture = captureFor(route,index);
-  imageFor(row,route,index).then(blob=>{
-    if (activeMap !== capture || !host.isConnected) return;
-    if (capture.urlLanguage !== lang) {
-      if (capture.url) URL.revokeObjectURL(capture.url);
-      capture.url = URL.createObjectURL(blob);
-      capture.urlLanguage = lang;
-    }
+  const key = mapKey(route,index);
+  let lastView;
+  mapView = ()=>{
+    if (!host.isConnected) return;
+    const capture = mapCaptures.get(key);
+    const view = capture?.url || (capture?.loading ? "pending" :
+      capture?.error || capture?.stage === "failed" ? "failed" : "pending");
+    if (view === lastView) return;
+    lastView = view;
+    copySnapshot.disabled = !capture?.url;
     host.replaceChildren();
-    const thumbnail = button(host,"",()=>{
-      routePreviewImage.alt = say("routePreview");
-      routePreviewImage.src = URL.createObjectURL(blob);
-      routePreview.showModal();
-    },false,"snapshot-trigger");
-    thumbnail.setAttribute("aria-label",say("enlargeSnapshot"));
-    thumbnail.title = say("enlargeSnapshot");
-    const img = element("img","",thumbnail);
-    img.alt = say("map");
-    img.src = capture.url;
-  }).catch(()=>{
-    if (activeMap !== capture || !host.isConnected) return;
-    placeholder.replaceChildren();
-    element("h3",say("captureError"),placeholder);
-    const links = element("div","",placeholder,"links");
-    button(links,"retry",()=>{ activeMap=null; renderRoute(); });
-    mapLink(links,route.links[index]);
-  });
+    if (capture?.url) {
+      const thumbnail = button(host,"",()=>{
+        routePreviewImage.alt = say("routePreview");
+        routePreviewImage.src = URL.createObjectURL(capture.blob);
+        routePreview.showModal();
+      },false,"snapshot-trigger");
+      thumbnail.setAttribute("aria-label",say("enlargeSnapshot"));
+      thumbnail.title = say("enlargeSnapshot");
+      const img = element("img","",thumbnail);
+      img.alt = say("map");
+      img.src = capture.url;
+      return;
+    }
+    const placeholder = element("div","",host,"map-placeholder");
+    placeholder.setAttribute("role","status");
+    element("h3",say(view === "failed" ? "captureError" : "mapLoading"),placeholder);
+    if (view === "failed") {
+      const links = element("div","",placeholder,"links");
+      button(links,"retry",()=>{
+        capture.error = false;
+        capture.stage = "ready";
+        downloadReadyMaps();
+        mapView?.();
+      });
+      mapLink(links,route.links[index]);
+    }
+  };
+  mapView();
 }
 async function routeImage(row,route,index,mapBlob) {
   const link = route.links[index];
@@ -471,9 +517,10 @@ async function routeImage(row,route,index,mapBlob) {
   return new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
 }
 async function copyImage(row,route,index,stopCard=false) {
-  const image = stopCard ? routeImage(row,route,index) : imageFor(row,route,index);
+  const image = stopCard ? routeImage(row,route,index) : mapCaptures.get(mapKey(route,index))?.blob;
+  if (!image) return;
   try {
-    await navigator.clipboard.write([new ClipboardItem({"image/png":image})]);
+    await navigator.clipboard.write([new ClipboardItem({"image/png":Promise.resolve(image)})]);
     feedback = "imageCopied";
   } catch {
     try {
@@ -495,6 +542,7 @@ function renderRoute() {
   const actions = get("routeActions"), body = get("routeBody");
   actions.replaceChildren();
   body.replaceChildren();
+  mapView = null;
   get("routeTitle").textContent = row?.name || say("noDriver");
   get("subtitle").textContent = row ? row.trips.length + " " + say("trips") : "";
   const contact = get("routePhone");
@@ -540,7 +588,7 @@ function renderRoute() {
     }
     drawStatus();
   });
-  button(actions,"copyImage",()=>copyImage(row,route,segment));
+  const copySnapshot = button(actions,"copyImage",()=>copyImage(row,route,segment),true);
   button(actions,"copyCard",()=>copyImage(row,route,segment,true));
   mapLink(actions,link);
   button(actions,"plan",()=>plan([row.id]),!routeAllowed());
@@ -561,7 +609,7 @@ function renderRoute() {
     tab.textContent = (lang ? say("segment")+" "+(index+1) : "第 "+(index+1)+" 段")+" · "+item.at.slice(11,16);
     tab.setAttribute("aria-pressed",String(index===segment));
   });
-  showMap(element("figure","",content,"map"),row,route);
+  showMap(element("figure","",content,"map"),route,copySnapshot);
   const stops = element("ol","",content,"timeline");
   link.stops.forEach((stop,index)=>{
     const li = element("li","",stops);
@@ -781,8 +829,9 @@ function drawStatus() {
   const status = locked() ? say(({load:"reading",plan:"planning",pool:"poolWorking",send:"sending",compare_dropoff:"comparingDropoff"})[state.operation] || "working")
     : feedback ? say(feedback) : state.version && !validWindow() ? say("changed") : loaded;
   const images = state.captures;
+  const preparedImages = [...mapCaptures.values()].filter(capture=>capture.url).length;
   get("status").textContent = status + (images?.total && !feedback
-    ? " · " + say("capturesReady") + " " + images.ready + "/" + images.total +
+    ? " · " + say("capturesReady") + " " + preparedImages + "/" + images.total +
       (images.failed ? " · " + say("capturesFailed") + " " + images.failed : "") : "");
   get("load").disabled = start.disabled = locked();
   const authMessage = state.whatsapp_authorizing ? "linkingWhatsApp" :
