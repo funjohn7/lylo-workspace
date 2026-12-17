@@ -147,12 +147,15 @@ const slsFormat = "[Time] SLS [Direction] Manual\n\nName: [Passenger name]\nHP: 
 const tripFields = /\[(Time|Direction|Passenger name|Passenger phone|Postal code|Pax)\]/g;
 function fillTripTemplate(template, driver, link) {
   if (template.id !== "sls-manual") return template.message;
-  const trips = driver.trips.filter(trip=>trip.at === link.at &&
-    trip.pickup === (link.pickup || link.stops[0]) && link.stops.slice(1).includes(trip.dropoff));
+  const trips = driver.trips.filter(trip=>link.trip_refs
+    ? link.trip_refs.some(ref=>ref[0] === trip.at && ref[1] === trip.pickup && ref[2] === trip.dropoff)
+    : trip.at === link.at && trip.pickup === (link.pickup || link.stops[0]) && link.stops.slice(1).includes(trip.dropoff));
   const [hour,minute] = link.at.slice(11,16).split(":").map(Number);
   const time = (hour % 12 || 12) + String(minute).padStart(2,"0") + (hour < 12 ? "am" : "pm");
-  return (trips.length ? trips : [{}]).map(({passenger = {}})=>{
-    const fields = {"Time":time,"Direction":(state.direction || "work_to_home") === "home_to_work" ? "IB" : "OB","Passenger name":passenger.name,"Passenger phone":passenger.phone,
+  return (trips.length ? trips : [{}]).map(({passenger = {},at = link.at})=>{
+    const [h,m] = at.slice(11,16).split(":").map(Number);
+    const pickupTime = (h % 12 || 12) + String(m).padStart(2,"0") + (h < 12 ? "am" : "pm");
+    const fields = {"Time":pickupTime,"Direction":(state.direction || "work_to_home") === "home_to_work" ? "IB" : "OB","Passenger name":passenger.name,"Passenger phone":passenger.phone,
       "Postal code":passenger.postal,"Pax":passenger.count};
     return template.message.replace("SLS OB Manual","SLS [Direction] Manual").replace(tripFields,(token,field)=>fields[field] || token);
   }).join("\n\n");
