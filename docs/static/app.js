@@ -1,5 +1,6 @@
 "use strict";
 const words = {
+  directionLabel:["行程方向","Trip direction"],
   connectLocal:["打开本机完整版","Open the local workspace"],
   pagesOffline:["GitHub 提供源码展示。请在运行后台的电脑上打开完整版。","GitHub hosts the source and interface. Open the full workspace on the computer running its backend."],
   lightTheme:["白天模式","Light mode"], darkTheme:["夜晚模式","Dark mode"],
@@ -134,6 +135,7 @@ function button(parent,key,handler,disabled=false,style="") {
   return item;
 }
 const start = get("start");
+const direction = get("direction");
 const local = new Date(Date.now() + 8 * 3600000);
 local.setUTCMinutes(0,0,0);
 start.value = local.toISOString().slice(0,16);
@@ -141,8 +143,8 @@ let state = {}, pending = false, selected = new Set(), focus = "", segment = 0, 
 let pendingPlanReview = null, scheduleReview = [];
 const drafts = new Map();
 const templateStorageKey = "work-home-message-templates-v1";
-const slsFormat = "[Time] SLS OB Manual\n\nName: [Passenger name]\nHP: [Passenger phone]\nDrop-Off: [Postal code]\n\nTotal: [Pax] Pax";
-const tripFields = /\[(Time|Passenger name|Passenger phone|Postal code|Pax)\]/g;
+const slsFormat = "[Time] SLS [Direction] Manual\n\nName: [Passenger name]\nHP: [Passenger phone]\nDrop-Off: [Postal code]\n\nTotal: [Pax] Pax";
+const tripFields = /\[(Time|Direction|Passenger name|Passenger phone|Postal code|Pax)\]/g;
 function fillTripTemplate(template, driver, link) {
   if (template.id !== "sls-manual") return template.message;
   const trips = driver.trips.filter(trip=>trip.at === link.at &&
@@ -150,9 +152,9 @@ function fillTripTemplate(template, driver, link) {
   const [hour,minute] = link.at.slice(11,16).split(":").map(Number);
   const time = (hour % 12 || 12) + String(minute).padStart(2,"0") + (hour < 12 ? "am" : "pm");
   return (trips.length ? trips : [{}]).map(({passenger = {}})=>{
-    const fields = {"Time":time,"Passenger name":passenger.name,"Passenger phone":passenger.phone,
+    const fields = {"Time":time,"Direction":(state.direction || "work_to_home") === "home_to_work" ? "IB" : "OB","Passenger name":passenger.name,"Passenger phone":passenger.phone,
       "Postal code":passenger.postal,"Pax":passenger.count};
-    return template.message.replace(tripFields,(token,field)=>fields[field] || token);
+    return template.message.replace("SLS OB Manual","SLS [Direction] Manual").replace(tripFields,(token,field)=>fields[field] || token);
   }).join("\n\n");
 }
 const defaultTemplates = [
@@ -182,13 +184,14 @@ function driverEds(row) {
   return match ? match[0].toUpperCase() : "—";
 }
 const locked = () => pending || state.busy;
-const validWindow = () => state.start?.slice(0,16) === start.value;
+const validWindow = () => state.start?.slice(0,16) === start.value && (state.direction || "work_to_home") === direction.value;
 const routeAllowed = () => !locked() && validWindow();
 const publicSite = location.origin === "https://funjohn7.github.io";
 const localOrigin = "http://127.0.0.1:8767";
 const localDraftRequest = new URLSearchParams(location.hash.slice(1));
 const requestedWindow = localDraftRequest.get("draftWindow");
 const requestedDriver = localDraftRequest.get("driver");
+const requestedDirection = localDraftRequest.get("direction");
 function selectRequestedDriver(data) {
   return requestedDriver && data.start?.slice(0,16) === requestedWindow &&
     data.roster?.some(row=>row.id === requestedDriver) ? requestedDriver : "";
@@ -229,6 +232,7 @@ async function refresh() {
       selected.clear();
       drafts.clear();
       start.value = next.start.slice(0,16);
+      direction.value = next.direction || "work_to_home";
       segment = 0;
       driverLimit = 60;
     }
@@ -730,7 +734,7 @@ function renderRoute() {
   message.required = true;
   message.disabled = locked();
   const localDraftLink = element("a",say("localPassengerDraft"),messageLabel);
-  localDraftLink.href = localOrigin + "/#" + new URLSearchParams({draftWindow:state.start.slice(0,16),driver:row.id});
+  localDraftLink.href = localOrigin + "/#" + new URLSearchParams({draftWindow:state.start.slice(0,16),driver:row.id,direction:direction.value});
   localDraftLink.target = "_blank";
   localDraftLink.rel = "noopener";
   const updatePassengerDraftLink = ()=> {
@@ -821,6 +825,7 @@ function drawError() {
 }
 function drawStatus() {
   pagesControls();
+  document.querySelector(".brand b").textContent = direction.value === "home_to_work" ? "Home to Work" : "Work to Home";
   get("connection").textContent = say(state.access_ready ? "connected" : "disconnected");
   const active = roster().filter(row=>row.trips.length);
   const loaded = state.version ? active.length+" "+say("matched")+" · "+active.reduce((n,r)=>n+r.trips.length,0)+" "+say("trips")
@@ -833,7 +838,7 @@ function drawStatus() {
   get("status").textContent = status + (images?.total && !feedback
     ? " · " + say("capturesReady") + " " + preparedImages + "/" + images.total +
       (images.failed ? " · " + say("capturesFailed") + " " + images.failed : "") : "");
-  get("load").disabled = start.disabled = locked();
+  get("load").disabled = start.disabled = direction.disabled = locked();
   const authMessage = state.whatsapp_authorizing ? "linkingWhatsApp" :
     ({opened:"opened",cancelled:"cancelled",failed:"whatsappFailed"})[state.whatsapp_auth];
   if (authMessage) get("status").append(" · " + say(authMessage));
@@ -1139,12 +1144,13 @@ get("mapSetupForm").onsubmit = async event=>{
   else if (problem) { key.setCustomValidity(errText(problem)); key.reportValidity(); }
 };
 get("routesKey").oninput = ()=>get("routesKey").setCustomValidity("");
-get("filters").onsubmit = e=>{e.preventDefault();run("load",{start:start.value+":00+08:00"});};
+get("filters").onsubmit = e=>{e.preventDefault();run("load",{start:start.value+":00+08:00",direction:direction.value});};
 get("planAll").onclick = ()=>plan(roster().filter(row=>row.trips.length).map(row=>row.id));
 get("planSelected").onclick = ()=>plan(roster().filter(row=>selected.has(row.id) && row.trips.length).map(row=>row.id));
 get("search").oninput = get("eligible").onchange = ()=>{driverLimit=60;renderRoster();};
 get("language").onclick = ()=>{lang=1-lang;localStorage.setItem("work-home-lang",lang ? "en":"zh");updateLanguage();};
 start.oninput = draw;
+direction.onchange = ()=>{ drafts.clear(); draw(); };
 const revealObserver = new IntersectionObserver(entries => {
   for (const entry of entries) {
     if (entry.isIntersecting) {
@@ -1161,8 +1167,9 @@ updateLanguage();
 refresh().then(()=>{
   if (!publicSite && requestedWindow && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(requestedWindow)) {
     start.value = requestedWindow;
+    if (["home_to_work","work_to_home"].includes(requestedDirection)) direction.value = requestedDirection;
     draw();
     if (state.version && !validWindow()) return;
   }
-  if (!state.version && !state.busy && !problem) run("load",{start:start.value+":00+08:00"});
+  if (!state.version && !state.busy && !problem) run("load",{start:start.value+":00+08:00",direction:direction.value});
 });

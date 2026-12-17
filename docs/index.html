@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lylo Work to Home</title>
   <link rel="icon" href="./static/lylo-logo.png" type="image/png">
-  <link rel="stylesheet" href="./static/style.css?v=prefetch-maps-8">
-  <script type="module" src="./static/cloud-client.js?v=prefetch-maps-8"></script>
+  <link rel="stylesheet" href="./static/style.css?v=both-directions-9">
+  <script type="module" src="./static/cloud-client.js?v=both-directions-9"></script>
   <script type="module" src="./static/atmosphere.js"></script>
   <script type="module" src="./static/ai.js?v=8"></script>
 
@@ -33,7 +33,7 @@
       <div id="atmosphere" aria-hidden="true"></div>
       <div class="heading"><div><p>Shangri-La Singapore</p><h1 id="pageTitle" data-key="title">司机路线规划</h1></div><span id="connection" class="pill" aria-live="polite"></span></div>
     </section>
-    <form id="filters" class="controls">
+    <form id="filters" class="controls"><label><span data-key="directionLabel">行程方向</span><select id="direction"><option value="work_to_home">Work to Home</option><option value="home_to_work">Home to Work</option></select></label>
       <label><span data-key="window">一小时窗口 · 新加坡时间</span><input id="start" required type="datetime-local"></label>
       <button type="submit" id="load" data-key="load">读取行程</button>
       <button type="button" id="addDropoff" data-key="addDropoff" disabled>新增下车点</button>
